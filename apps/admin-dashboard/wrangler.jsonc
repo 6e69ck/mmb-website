@@ -13,7 +13,7 @@
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "mmb-media" }],
   "vars": {
     "ENVIRONMENT": "production",
-    "ADMIN_EMAILS": "nickly88@pm.me",
+    "ADMIN_EMAILS": "nickly88@pm.me,execs@mcmastermarchingband.com",
     "ADMIN_ORIGIN": "https://admin.mmb.nickly.me",
     "PUBLIC_MEDIA_ORIGIN": "https://media.mmb.nickly.me"
   },
@@ -24,7 +24,7 @@
       "routes": [],
       "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": true },
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "mmb-media" }],
-      "vars": { "ENVIRONMENT": "development", "DEV_AUTH": "true", "ADMIN_EMAILS": "nickly88@pm.me", "ADMIN_ORIGIN": "http://127.0.0.1:5174", "PUBLIC_MEDIA_ORIGIN": "http://127.0.0.1:8787" }
+      "vars": { "ENVIRONMENT": "development", "DEV_AUTH": "true", "ADMIN_EMAILS": "nickly88@pm.me,execs@mcmastermarchingband.com", "ADMIN_ORIGIN": "http://127.0.0.1:5174", "PUBLIC_MEDIA_ORIGIN": "http://127.0.0.1:8787" }
     }
   }
 }

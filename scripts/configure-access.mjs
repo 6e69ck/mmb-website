@@ -3,7 +3,7 @@ import path from 'node:path';
 import { accountId, cloudflare, root } from './cloudflare-client.mjs';
 
 const hostname = 'admin.mmb.nickly.me';
-const email = 'nickly88@pm.me';
+const emails = ['nickly88@pm.me', 'execs@mcmastermarchingband.com'];
 const base = `/accounts/${accountId}/access`;
 const organization = await cloudflare(`${base}/organizations`);
 if (!organization?.auth_domain) throw new Error('Enable Cloudflare Zero Trust on the Soldr account, then rerun this command.');
@@ -18,7 +18,7 @@ const application = await cloudflare(`${base}/apps${existing ? `/${existing.id}`
   body: {
     name: 'MMB Gallery Admin', domain: hostname, type: 'self_hosted', session_duration: '8h',
     allowed_idps: [pin.id], auto_redirect_to_identity: true,
-    policies: [{ name: 'Gallery administrators', decision: 'allow', include: [{ email: { email } }], exclude: [], require: [] }],
+    policies: [{ name: 'Gallery administrators', decision: 'allow', include: emails.map(email => ({ email: { email } })), exclude: [], require: [] }],
   },
 });
 if (!application.aud) throw new Error('Cloudflare did not return an Access audience; no admin deployment was performed.');
@@ -38,4 +38,4 @@ await writeFile(path.join(root, 'apps/admin-dashboard/access.production.local.js
   ACCESS_TEAM_DOMAIN: `https://${organization.auth_domain}`,
   ACCESS_AUD: application.aud,
 }, null, 2));
-console.log(`Email-code sign-in configured for ${email} at ${hostname}.`);
+console.log(`Email-code sign-in configured for ${emails.join(', ')} at ${hostname}.`);

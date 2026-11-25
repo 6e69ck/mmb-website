@@ -6,7 +6,7 @@
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "mmb-media" }],
   "vars": {
     "ENVIRONMENT": "production",
-    "ADMIN_EMAILS": "nickly88@pm.me",
+    "ADMIN_EMAILS": "nickly88@pm.me,execs@mcmastermarchingband.com",
     "ADMIN_ORIGIN": "https://admin.mmb.nickly.me",
     "PUBLIC_MEDIA_ORIGIN": "https://mmb.nickly.me"
   }
