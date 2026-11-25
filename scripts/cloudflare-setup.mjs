@@ -9,7 +9,7 @@ for (const args of [
   ['scripts/configure-access.mjs'],
   ['apps/admin-dashboard/scripts/migrate-gallery.mjs'],
   ['apps/admin-dashboard/scripts/migrate-site-images.mjs'],
-  ['scripts/deploy-pages.mjs'],
+  ['scripts/deploy-pages.mjs', '--connect-domain'],
 ]) {
   const result = spawnSync(process.execPath, args, { cwd: root, env: process.env, stdio: 'inherit' });
   if (result.error) throw result.error;

@@ -36,19 +36,29 @@ export async function cloudflare(endpoint, { method = 'GET', body, allowMissing 
         method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(30000),
       });
-      if (response.status !== 429 || attempt === 3) break;
+      if (response.status !== 429 || index < candidates.length - 1 || attempt === 3) break;
       const retryAfter = response.headers.get('Retry-After');
       const seconds = retryAfter ? Number(retryAfter) : NaN;
       const retryAt = retryAfter && !Number.isFinite(seconds) ? Date.parse(retryAfter) : NaN;
-      const delay = Number.isFinite(seconds) ? seconds * 1000 : Number.isFinite(retryAt) ? retryAt - Date.now() : 15000 * 2 ** attempt;
+      const delay = Number.isFinite(seconds) ? seconds * 1000 : Number.isFinite(retryAt) ? retryAt - Date.now() : 5000 * 2 ** attempt;
       await response.body?.cancel();
       console.log(`Cloudflare rate-limited ${method}; retrying in ${Math.ceil(Math.max(1000, delay) / 1000)} seconds.`);
       await new Promise(resolve => setTimeout(resolve, Math.max(1000, delay)));
     }
-    const result = await response.json();
-    if ([401, 403].includes(response.status) && index < candidates.length - 1) continue;
-    if (response.status === 404 && allowMissing) return null;
-    if (!response.ok || !result.success) throw new Error(`Cloudflare ${method} ${endpoint}: HTTP ${response.status}: ${result.errors?.map(error => error.message).join('; ') || 'request failed'}`);
+    if ([401, 403, 429].includes(response.status) && index < candidates.length - 1) {
+      await response.body?.cancel().catch(() => {});
+      continue;
+    }
+    if (response.status === 404 && allowMissing) {
+      await response.body?.cancel().catch(() => {});
+      return null;
+    }
+    const result = await response.json().catch(() => ({ success: false }));
+    if (!response.ok || !result.success) {
+      const error = new Error(`Cloudflare ${method} ${endpoint}: HTTP ${response.status}: ${result.errors?.map(err => err.message).join('; ') || 'request failed'}`);
+      error.status = response.status;
+      throw error;
+    }
     return result.result;
   }
 }
