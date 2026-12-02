@@ -11,6 +11,17 @@ export type PageVersionSummary = {
   source: 'github' | 'r2';
 };
 
+function githubStatusError(operation: string, response: Response): ApiError {
+  const requestId = response.headers.get('x-github-request-id');
+  console.warn('GitHub content request failed', { operation, status: response.status, requestId });
+  let message = `GitHub could not ${operation} (HTTP ${response.status}).`;
+  if (response.status === 401) message += ' Check the configured credential.';
+  if (response.status === 403 && operation === 'commit the page') {
+    message += ' Check repository Contents write access and branch rules.';
+  }
+  return new ApiError(503, message);
+}
+
 export function isGitHubConfigured(env: Env): boolean {
   if (!env.CONTENT_GITHUB_REPO?.trim()) return false;
   if (env.CONTENT_GITHUB_TOKEN?.trim()) return true;
@@ -67,6 +78,7 @@ async function getGitHubToken(env: Env): Promise<string> {
 
   const response = await fetch(`https://api.github.com/app/installations/${encodeURIComponent(installationId)}/access_tokens`, {
     method: 'POST',
+    signal: AbortSignal.timeout(5000),
     headers: {
       Authorization: `Bearer ${jwt}`,
       Accept: 'application/vnd.github+json',
@@ -74,7 +86,7 @@ async function getGitHubToken(env: Env): Promise<string> {
     },
   });
   if (!response.ok) {
-    throw new ApiError(503, 'Could not authenticate with the GitHub content repository.');
+    throw githubStatusError('authenticate the content integration', response);
   }
   const payload = (await response.json()) as { token?: string };
   if (!payload.token) throw new ApiError(503, 'GitHub authentication did not return an access token.');
@@ -84,6 +96,7 @@ async function getGitHubToken(env: Env): Promise<string> {
 async function githubFetch(env: Env, url: string, init: RequestInit = {}) {
   const token = await getGitHubToken(env);
   return fetch(url, {
+    signal: AbortSignal.timeout(5000),
     ...init,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -110,7 +123,7 @@ export async function commitPageToGitHub(
     const current = (await existingRes.json()) as { sha?: string };
     currentFileSha = current.sha;
   } else if (existingRes.status !== 404) {
-    throw new ApiError(503, 'Could not read the current page state from GitHub.');
+    throw githubStatusError('read the current page', existingRes);
   }
 
   if (options.expectedGitSha && currentFileSha && options.expectedGitSha !== currentFileSha) {
@@ -132,11 +145,11 @@ export async function commitPageToGitHub(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (putRes.status === 409 || putRes.status === 422) {
+  if (putRes.status === 409) {
     throw new ApiError(409, 'This page was updated by another administrator. Refresh before publishing.');
   }
   if (!putRes.ok) {
-    throw new ApiError(503, 'Could not commit changes to the GitHub content repository.');
+    throw githubStatusError('commit the page', putRes);
   }
   const result = (await putRes.json()) as { commit?: { sha?: string }; content?: { sha?: string } };
   if (!result.content?.sha || !result.commit?.sha) {
@@ -154,7 +167,7 @@ export async function listPageHistoryFromGitHub(
   const url = `https://api.github.com/repos/${repo}/commits?path=${encodeURIComponent(`pages/${slug}.json`)}&sha=${encodeURIComponent(branch)}&per_page=${limit}`;
   const response = await githubFetch(env, url);
   if (response.status === 404) return [];
-  if (!response.ok) throw new ApiError(503, 'Could not load version history from GitHub.');
+  if (!response.ok) throw githubStatusError('load version history', response);
   const commits = (await response.json()) as Array<{
     sha: string;
     commit?: { message?: string; author?: { name?: string; email?: string; date?: string } };

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { renderPageHtml, type PageDocument, type PageSlug } from '@mmb/content';
+import { renderPageHtml, type DriveFolderCache, type PageDocument, type PageSlug } from '@mmb/content';
 import { api } from '../api';
 import { Icon, Modal } from '../ui';
 import { siteOriginFor, type AdminMode } from './asset-urls';
@@ -11,6 +11,12 @@ type VersionSummary = {
   author: string;
   timestamp: string;
   source: 'github' | 'r2';
+};
+
+export type PagePublishResult = {
+  page: PageDocument;
+  driveCaches: Record<string, DriveFolderCache>;
+  githubWarning?: string;
 };
 
 export default function HistoryDrawer({
@@ -26,7 +32,7 @@ export default function HistoryDrawer({
   currentRevision: number;
   currentGitSha?: string;
   onClose: () => void;
-  onRestored: (page: PageDocument) => void;
+  onRestored: (result: PagePublishResult) => void;
 }) {
   const [versions, setVersions] = useState<VersionSummary[]>([]);
   const [provider, setProvider] = useState<'github' | 'r2'>('r2');
@@ -71,7 +77,7 @@ export default function HistoryDrawer({
     setBusyRestore(versionId);
     setError('');
     try {
-      const res = await api<{ page: PageDocument }>(`/api/admin/pages/${slug}/rollback`, {
+      const res = await api<PagePublishResult>(`/api/admin/pages/${slug}/rollback`, {
         method: 'POST',
         body: JSON.stringify({
           versionId,
@@ -79,7 +85,7 @@ export default function HistoryDrawer({
           ...(currentGitSha ? { expectedGitSha: currentGitSha } : {}),
         }),
       });
-      onRestored(res.page);
+      onRestored(res);
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not restore this version.');
@@ -91,7 +97,7 @@ export default function HistoryDrawer({
   return (
     <Modal
       title="Version History"
-      description={provider === 'github' ? 'Backed by the dedicated GitHub content repository.' : 'Local R2 revision history (GitHub history activates when configured).'}
+      description={provider === 'github' ? 'GitHub commits and revisions saved directly to R2.' : 'Revisions saved to R2.'}
       onClose={onClose}
       busy={Boolean(busyRestore)}
       wide

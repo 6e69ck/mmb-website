@@ -234,10 +234,10 @@ export async function publicContentFile(request: Request, env: Env, path: string
   return new Response(object.body, { status: 200, headers });
 }
 
-async function listR2History(bucket: R2Bucket, slug: PageSlug, limit = 25): Promise<PageVersionSummary[]> {
+async function listR2History(bucket: R2Bucket, slug: PageSlug, limit = 25) {
   const prefix = `${CONTENT_HISTORY_PREFIX}${slug}/rev-`;
   const listed = await bucket.list({ prefix, limit: 100 });
-  const versions: Array<{ rev: number; summary: PageVersionSummary }> = [];
+  const versions: Array<{ rev: number; mirrored: boolean; summary: PageVersionSummary }> = [];
   for (const obj of listed.objects) {
     const revMatch = obj.key.match(/\/rev-(\d+)\.json$/);
     if (!revMatch) continue;
@@ -248,6 +248,7 @@ async function listR2History(bucket: R2Bucket, slug: PageSlug, limit = 25): Prom
       const parsed = validateStoredPageDocument(await stored.json());
       versions.push({
         rev,
+        mirrored: Boolean(parsed.gitSha),
         summary: {
           versionId: `rev-${rev}`,
           shortId: `v${rev}`,
@@ -263,8 +264,7 @@ async function listR2History(bucket: R2Bucket, slug: PageSlug, limit = 25): Prom
   }
   return versions
     .sort((a, b) => b.rev - a.rev)
-    .slice(0, limit)
-    .map(item => item.summary);
+    .slice(0, limit);
 }
 
 async function getR2HistoryVersion(bucket: R2Bucket, slug: PageSlug, versionId: string): Promise<PageDocument> {
@@ -279,6 +279,12 @@ async function getR2HistoryVersion(bucket: R2Bucket, slug: PageSlug, versionId: 
   }
 }
 
+function getHistoryVersion(env: Env, slug: PageSlug, versionId: string) {
+  return versionId.startsWith('rev-') || !isGitHubConfigured(env)
+    ? getR2HistoryVersion(env.MEDIA, slug, versionId)
+    : getPageVersionFromGitHub(env, slug, versionId);
+}
+
 async function savePage(
   env: Env,
   slug: PageSlug,
@@ -290,7 +296,7 @@ async function savePage(
     expectedGitSha?: string;
   },
   email: string
-): Promise<{ page: PageDocument; driveCaches: Record<string, DriveFolderCache> }> {
+): Promise<{ page: PageDocument; driveCaches: Record<string, DriveFolderCache>; githubWarning?: string }> {
   const current = await loadPage(env.MEDIA, slug);
   if (input.expectedRevision !== undefined && input.expectedRevision !== current.page.revision) {
     throw new ApiError(409, 'This page was updated by another administrator. Refresh before saving.');
@@ -304,7 +310,6 @@ async function savePage(
     schemaVersion: 1,
     slug,
     revision: nextRevision,
-    ...(current.page.gitSha ? { gitSha: current.page.gitSha } : {}),
     commitMessage,
     updatedAt: now,
     updatedBy: email,
@@ -312,13 +317,20 @@ async function savePage(
     blocks: input.blocks,
   };
 
+  let githubWarning: string | undefined;
   if (isGitHubConfigured(env)) {
-    const committed = await commitPageToGitHub(env, slug, nextDoc, {
-      authorEmail: email,
-      commitMessage,
-      expectedGitSha: input.expectedGitSha ?? current.page.gitSha,
-    });
-    nextDoc.gitSha = committed.fileSha;
+    try {
+      const committed = await commitPageToGitHub(env, slug, nextDoc, {
+        authorEmail: email,
+        commitMessage,
+        expectedGitSha: input.expectedGitSha ?? current.page.gitSha,
+      });
+      nextDoc.gitSha = committed.fileSha;
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) throw error;
+      githubWarning = error instanceof ApiError ? error.message : 'The GitHub history copy could not be saved.';
+      if (!(error instanceof ApiError)) console.warn('GitHub content integration request did not complete.');
+    }
   }
 
   const serialized = JSON.stringify(nextDoc, null, 2);
@@ -347,7 +359,7 @@ async function savePage(
   }
 
   const driveCaches = await loadDriveCachesForPage(env.MEDIA, nextDoc);
-  return { page: nextDoc, driveCaches };
+  return { page: nextDoc, driveCaches, githubWarning };
 }
 
 export async function adminPages(request: Request, env: Env, email: string, path: string): Promise<Response> {
@@ -418,24 +430,24 @@ export async function adminPages(request: Request, env: Env, email: string, path
 
   if (action === 'history' && request.method === 'GET') {
     if (versionId) {
-      const page = isGitHubConfigured(env)
-        ? await getPageVersionFromGitHub(env, slug, versionId)
-        : await getR2HistoryVersion(env.MEDIA, slug, versionId);
-      return json({ page });
+      return json({ page: await getHistoryVersion(env, slug, versionId) });
     }
-    const versions = isGitHubConfigured(env)
-      ? await listPageHistoryFromGitHub(env, slug)
-      : await listR2History(env.MEDIA, slug);
-    return json({ versions, provider: isGitHubConfigured(env) ? 'github' : 'r2' });
+    const gitVersions = isGitHubConfigured(env)
+      ? await listPageHistoryFromGitHub(env, slug).catch(() => [])
+      : [];
+    const r2Versions = await listR2History(env.MEDIA, slug);
+    const versions = [
+      ...gitVersions,
+      ...r2Versions.filter(version => !gitVersions.length || !version.mirrored).map(version => version.summary),
+    ].sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).slice(0, 25);
+    return json({ versions, provider: gitVersions.length ? 'github' : 'r2' });
   }
 
   if (action === 'rollback' && !versionId && request.method === 'POST') {
     const body = await bodyJson(request, 2 * 1024 * 1024);
     const targetVersion = typeof body.versionId === 'string' ? body.versionId.trim() : '';
     if (!targetVersion) throw new ApiError(400, 'Choose a version to restore.');
-    const targetDoc = isGitHubConfigured(env)
-      ? await getPageVersionFromGitHub(env, slug, targetVersion)
-      : await getR2HistoryVersion(env.MEDIA, slug, targetVersion);
+    const targetDoc = await getHistoryVersion(env, slug, targetVersion);
     const expectedRevision = body.expectedRevision !== undefined ? Number(body.expectedRevision) : undefined;
     const expectedGitSha = typeof body.expectedGitSha === 'string' && body.expectedGitSha ? body.expectedGitSha : undefined;
     const customMsg = typeof body.commitMessage === 'string' ? body.commitMessage.trim().slice(0, 240) : '';

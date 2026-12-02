@@ -16,7 +16,7 @@ import { Icon } from '../ui';
 import { siteOriginFor } from './asset-urls';
 import BlockComposer from './BlockComposer';
 import FaqEditor from './FaqEditor';
-import HistoryDrawer from './HistoryDrawer';
+import HistoryDrawer, { type PagePublishResult } from './HistoryDrawer';
 import TeamEditor from './TeamEditor';
 
 type PageLoadResult = {
@@ -178,7 +178,7 @@ export default function PageEditor({
     setSaving(true);
     setError('');
     try {
-      const res = await api<{ page: PageDocument; driveCaches: Record<string, DriveFolderCache> }>(`/api/admin/pages/${slug}`, {
+      const res = await api<PagePublishResult>(`/api/admin/pages/${slug}`, {
         method: 'PUT',
         body: JSON.stringify({
           seo,
@@ -203,7 +203,7 @@ export default function PageEditor({
       setDriveCaches(nextDriveCaches);
       setCommitMessage('');
       onDirtyChange(false);
-      onNotify?.(`Published revision ${res.page.revision} to the live website.`);
+      onNotify?.([`Published revision ${res.page.revision} to the live website.`, res.githubWarning].filter(Boolean).join(' '));
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 409) {
         setError('Another administrator published changes while you were editing. Refresh the page to load the latest version before publishing.');
@@ -282,7 +282,7 @@ export default function PageEditor({
               {serverPage.gitSha ? ` · Git ${serverPage.gitSha.slice(0, 7)}` : ''}
               {serverPage.updatedBy && serverPage.updatedBy !== 'unseeded' ? ` · Last updated by ${serverPage.updatedBy}` : ''}
               {' · '}
-              <span className="history-badge">{historyProvider === 'github' ? 'GitHub history active' : 'Local R2 history'}</span>
+              <span className="history-badge">{serverPage.gitSha && historyProvider === 'github' ? 'GitHub history' : 'R2 revision history'}</span>
             </p>
           )}
         </div>
@@ -416,20 +416,21 @@ export default function PageEditor({
           currentRevision={serverPage.revision}
           currentGitSha={serverPage.gitSha}
           onClose={() => setHistoryOpen(false)}
-          onRestored={restored => {
-            serverSnapshotRef.current = serializePageSnapshot(restored, driveCaches);
+          onRestored={({ page: restored, driveCaches: restoredCaches, githubWarning }) => {
+            serverSnapshotRef.current = serializePageSnapshot(restored, restoredCaches);
             pageCache.set(slug, {
               page: restored,
               seeded: true,
-              driveCaches,
+              driveCaches: restoredCaches,
               historyProvider,
               driveConfigured,
             });
             setServerPage(restored);
             setSeo(restored.seo);
             setBlocks(restored.blocks);
+            setDriveCaches(restoredCaches);
             onDirtyChange(false);
-            onNotify?.(`Restored ${meta.label} (now revision ${restored.revision}).`);
+            onNotify?.([`Restored ${meta.label} (now revision ${restored.revision}).`, githubWarning].filter(Boolean).join(' '));
           }}
         />
       )}

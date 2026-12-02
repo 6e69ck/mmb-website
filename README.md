@@ -17,7 +17,7 @@ pnpm + Turborepo monorepo for the public website, admin dashboard, and Discord u
 - **Admin Dashboard (`apps/admin-dashboard`)**: Manages both the media gallery and editable pages behind Cloudflare Access (auto-bypassed on loopback in local dev). Uses optimistic locking (`expectedRevision` / `expectedUpdatedAt`) and magic-byte validation for uploaded images and documents.
 - **Shared R2 Bucket (`mmb-media`)**: Stores `gallery/v1/catalog.json`, `media/*`, `original/*`, `content/v1/pages/<slug>.json`, `content/v1/history/<slug>/*`, `content/v1/cache/drive/<folderId>.json`, and `content/assets/*`.
 - **Optional Integrations**:
-  - **GitHub content repo** (`CONTENT_GITHUB_*`): Dual-writes page revisions for git history and rollback; falls back to R2 history when unconfigured.
+  - **GitHub content repo** (`CONTENT_GITHUB_*`): Mirrors page revisions for Git history. Pages can publish and restore R2 revisions while GitHub is unavailable. The dashboard reports GitHub write failures.
   - **Google Drive API v3** (`GOOGLE_DRIVE_API_KEY`): Syncs shared Meeting Minutes folders into R2 cache with background edge refresh.
   - **Discord Bot (`apps/discord-bot`)**: Uploads channel image attachments directly to `mmb-media` via S3 credentials.
 

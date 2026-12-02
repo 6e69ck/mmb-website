@@ -192,13 +192,13 @@ describe('admin page editing, assets, GitHub history, and Drive sync', () => {
       const url = typeof input === 'string' ? input : input.url;
       const method = init?.method || 'GET';
       if (url.includes('/contents/pages/budget.json') && method === 'GET' && !url.includes('ref=abc1234')) {
-        return new Response(JSON.stringify({ sha: 'file_sha_1' }), { status: 200 });
+        return new Response(JSON.stringify({ sha: '1234abc' }), { status: 200 });
       }
       if (url.includes('/contents/pages/budget.json') && method === 'PUT') {
         const body = JSON.parse(String(init?.body));
-        expect(body.sha).toBe('file_sha_1');
+        expect(body.sha).toBe('1234abc');
         expect(body.author.email).toBe('nickly88@pm.me');
-        return new Response(JSON.stringify({ commit: { sha: 'commit_sha_2' }, content: { sha: 'file_sha_2' } }), { status: 200 });
+        return new Response(JSON.stringify({ commit: { sha: 'def4567' }, content: { sha: '2345abc' } }), { status: 200 });
       }
       if (url.includes('/commits?path=pages%2Fbudget.json')) {
         return new Response(
@@ -225,7 +225,7 @@ describe('admin page editing, assets, GitHub history, and Drive sync', () => {
       blocks: [{ id: 'b1', type: 'heading', text: '2026-2027', align: 'left' }],
     });
     expect(saved.response.status).toBe(200);
-    expect(saved.data.page.gitSha).toBe('file_sha_2');
+    expect(saved.data.page.gitSha).toBe('2345abc');
 
     const history = await json('/api/admin/pages/budget/history');
     expect(history.response.status).toBe(200);
@@ -236,6 +236,45 @@ describe('admin page editing, assets, GitHub history, and Drive sync', () => {
     expect(preview.response.status).toBe(200);
     expect(preview.data.page.blocks[0].text).toBe('2025-2026');
     expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it('publishes and restores R2 revisions when GitHub denies writes', async () => {
+    env.CONTENT_GITHUB_REPO = 'mmb/content-repo';
+    env.CONTENT_GITHUB_TOKEN = 'test-token';
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.url;
+      if (init?.method === 'PUT') return new Response(null, { status: 403 });
+      if (url.includes('/commits?')) {
+        return Response.json([{ sha: 'abc1234567890', commit: { author: { date: '2026-01-01T00:00:00Z' } } }]);
+      }
+      return Response.json({ sha: 'file_sha' });
+    });
+
+    for (const [i, title] of ['First team revision', 'Second team revision'].entries()) {
+      const saved = await json('/api/admin/pages/our-team', 'PUT', {
+        expectedRevision: i,
+        seo: { title, description: 'Team' },
+        blocks: [{ id: 'team-heading', type: 'heading', text: title, align: 'left' }],
+      });
+      expect(saved.response.status).toBe(200);
+      expect(saved.data.githubWarning).toContain('HTTP 403');
+      expect(saved.data.page.gitSha).toBeUndefined();
+    }
+
+    const published = await json('/api/content/our-team');
+    expect(published.data.page.seo.title).toBe('Second team revision');
+    const history = await json('/api/admin/pages/our-team/history');
+    expect(history.data.versions.map((version: { versionId: string }) => version.versionId))
+      .toEqual(['rev-2', 'rev-1', 'abc1234567890']);
+    const preview = await json('/api/admin/pages/our-team/history/rev-1');
+    expect(preview.data.page.seo.title).toBe('First team revision');
+    const restored = await json('/api/admin/pages/our-team/rollback', 'POST', {
+      versionId: 'rev-1',
+      expectedRevision: 2,
+    });
+    expect(restored.response.status).toBe(200);
+    expect(restored.data.page.revision).toBe(3);
+    expect(restored.data.page.seo.title).toBe('First team revision');
   });
 
   it('syncs Google Drive meeting minutes folder and caches subfolders in R2', async () => {
