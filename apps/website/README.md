@@ -17,7 +17,9 @@ pnpm build
 pnpm verify
 ```
 
-`pnpm build` generates all 26 pages and checks preserved copy against the original HTML plus explicit content updates. It also verifies local links, image placeholders, contact form fields, the 2026 footer, and preservation of every gallery photo, video, caption, and timing note. The build uses local captures and works offline after dependencies are installed.
+`pnpm build` generates the captured pages and the registration form, and checks preserved copy against the original HTML plus explicit content updates. It also verifies local links, image placeholders, contact form fields, the 2026 footer, and preservation of every gallery photo, video, caption, and timing note. The build uses local captures and works offline after dependencies are installed.
+
+The form at `/join/form` runs in preview mode until the final terms are supplied. Set the approved terms image, text, and version together in `JOIN_TERMS` in `src/lib/join-form.ts`. Once enabled, submissions go to the private `join-form/v1/submissions/` prefix in the website's R2 bucket.
 
 ## Content preservation
 
@@ -27,7 +29,7 @@ pnpm verify
 - `source-site/asset-manifest.json` maps original asset URLs to local files.
 - `src/data/images.json` contains a BlurHash, original dimensions, and a decoded PNG placeholder for every raster image asset.
 - `scripts/prepare-images.mjs` adds progressive loading without changing text.
-- `src/content/join-updates.mjs` records the Brass/Woodwinds cards, hornline terminology, rehearsal guidance, maroon venue, Google Form signup, and Discord invitation. The original capture stays intact.
+- `src/content/join-updates.mjs` records the Brass/Woodwinds cards, hornline terminology, rehearsal guidance, maroon venue, registration link, and Discord invitation. The original capture stays intact.
 - `src/content/team-updates.mjs` groups the original profiles under Executives and adds the supplied Section Leaders in an open 2×2 layout at every screen width.
 - `src/content/faq-updates.mjs` turns the two audience navigation links into prominent Students/Organizers buttons.
 - `scripts/prepare-gallery.mjs` combines 372 distinct photos and 12 original videos, with captions and timing notes, across 12 years. Checksums remove duplicate image bytes; `/gallery.html` opens the newest album, old annual/media/video URLs still work, and year/type controls support browser history and shareable URLs.
@@ -53,7 +55,7 @@ The photo viewer supports previous/next controls, arrow keys, Escape, focus retu
 
 ## Forms and embeds
 
-The embedded join form was removed: signup uses the original Google Form button, alongside the requested Discord invitation. The contact form retains its original fields, processor URL, and invisible reCAPTCHA site key. Its React island loads reCAPTCHA on submission. That key is controlled by the existing Weebly site and may require the preview/new domain to be allowed. Actual submissions were not sent during verification. The calendar, original videos, and external links retain their destinations.
+The Join page links to the dedicated registration page alongside the Discord invitation. The contact form retains its original fields, processor URL, and invisible reCAPTCHA site key. Its React island loads reCAPTCHA on submission. That key is controlled by the existing Weebly site and may require the preview/new domain to be allowed. Actual submissions were not sent during verification. The calendar, original videos, and external links retain their destinations.
 
 ## Browser verification
 

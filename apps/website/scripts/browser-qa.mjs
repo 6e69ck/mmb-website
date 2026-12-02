@@ -38,10 +38,10 @@ try {
         assert.ok(Math.abs(boxes.message.left - boxes.email.left) < 1 && Math.abs(boxes.message.right - boxes.email.right) < 1, `${width} ${path}: message/email edges`);
       }
       if (path === '/join') {
-          assert.equal(await page.locator('#wsite-content form').count(), 0, 'Join must use the Google Form instead of an embedded form');
-          const googleForm = page.locator('a.join-google-form-button');
-          assert.equal(await googleForm.getAttribute('href'), 'https://forms.gle/DadBMUj3s5rWDKuN9');
-          assert.equal(await googleForm.count(), 1);
+          assert.equal(await page.locator('#wsite-content form').count(), 0, 'Join must link to the dedicated registration form');
+          const signupForm = page.locator('a.join-form-button');
+          assert.equal(await signupForm.getAttribute('href'), '/join/form');
+          assert.equal(await signupForm.count(), 1);
           const venue = page.locator('.join-rehearsal-venue');
           assert.equal(await venue.textContent(), 'Fitzhenry Studio @ David Braley Athletic Centre (DBAC)');
           assert.equal(await venue.evaluate(el => getComputedStyle(el).fontWeight), '700');
@@ -53,8 +53,8 @@ try {
           assert.equal(await discord.locator('svg').count(), 1);
           assert.deepEqual((await page.locator('.join-action-row > a').allTextContents()).map(text => text.trim()), ['Fill out the form!', 'Join the Discord server']);
           if (width >= 768) {
-            const googleBox = await googleForm.boundingBox(), discordBox = await discord.boundingBox();
-            assert.ok(googleBox.x < discordBox.x && Math.abs(googleBox.y - discordBox.y) < 1, 'Google Form should be immediately left of Discord');
+            const signupBox = await signupForm.boundingBox(), discordBox = await discord.boundingBox();
+            assert.ok(signupBox.x < discordBox.x && Math.abs(signupBox.y - discordBox.y) < 1, 'Registration form should be immediately left of Discord');
           }
           for (const card of await page.locator('.join-ensemble-card').all()) assert.equal(await card.locator('img').count(), 1, 'Each ensemble card needs its own image');
           const columns = await page.locator('.join-ensemble-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);

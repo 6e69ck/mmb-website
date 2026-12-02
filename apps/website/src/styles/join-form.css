@@ -1,0 +1,237 @@
+#wsite-content .join-registration-page {
+  --registration-border: #e4dce0;
+  --registration-muted: #5c5056;
+  --registration-tint: #f7f2f4;
+  padding: clamp(1.75rem, 5vw, 4rem) clamp(1rem, 4vw, 2rem) clamp(3rem, 7vw, 5rem);
+  background: var(--registration-tint);
+  color: var(--ink);
+  font-family: Montserrat, Arial, sans-serif;
+  line-height: 1.55;
+}
+
+.join-registration-shell {
+  width: 100%;
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+#wsite-content .join-registration-back {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 44px;
+  margin-bottom: .6rem;
+  color: var(--maroon);
+  font-size: .875rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+#wsite-content .join-registration-back:hover {
+  text-decoration: underline;
+}
+
+.join-registration-intro,
+.join-registration-card {
+  min-width: 0;
+  padding: clamp(1.15rem, 4vw, 2rem);
+  border: 1px solid var(--registration-border);
+  background: #fff;
+}
+
+.join-registration-intro {
+  margin-bottom: 1rem;
+  border-top: 5px solid var(--maroon);
+}
+
+#wsite-content .join-registration-intro h1 {
+  margin: 0;
+  color: var(--maroon);
+  font-family: inherit;
+  font-size: clamp(1.95rem, 5vw, 2.85rem);
+  font-weight: 800;
+  letter-spacing: -.04em;
+  line-height: 1.12;
+  text-transform: none;
+}
+
+#wsite-content .join-registration-intro p {
+  margin: .6rem 0 0;
+  padding: 0;
+  color: var(--registration-muted);
+  font-size: 1rem;
+}
+
+.join-registration-form,
+.join-registration-card,
+.join-registration-field {
+  display: grid;
+  gap: 1rem;
+}
+
+.join-registration-field {
+  min-width: 0;
+  gap: .35rem;
+  font-size: .95rem;
+  font-weight: 700;
+}
+
+#wsite-content .join-registration-card h2 {
+  margin: 0;
+  color: var(--maroon);
+  font-family: inherit;
+  font-size: 1.2rem !important;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  text-transform: none;
+}
+
+#wsite-content .join-registration-card p,
+#wsite-content .join-registration-required-note {
+  margin: 0;
+  padding: 0;
+  color: var(--registration-muted);
+}
+
+#wsite-content .join-registration-required-note {
+  font-size: .875rem !important;
+}
+
+.join-registration-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.join-registration-form .join-registration-field input,
+.join-registration-form .join-registration-field select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: .6rem .75rem;
+  border: 1px solid #a99ba3;
+  border-radius: 0;
+  background: #fff;
+  color: var(--ink);
+  font: 500 1rem/1.35 Montserrat, Arial, sans-serif;
+}
+
+.join-registration-question {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.join-registration-question legend {
+  max-width: 100%;
+  margin: 0 0 .65rem;
+  padding: 0;
+  color: var(--ink);
+  font-size: .95rem;
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
+.join-registration-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  min-width: 0;
+}
+
+.join-registration-choice {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 44px;
+  padding: .5rem .7rem;
+  border: 1px solid var(--registration-border);
+  background: #fff;
+  color: var(--ink);
+  font-size: .9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.join-registration-choice:hover,
+.join-registration-choice:has(input:checked) {
+  border-color: var(--maroon);
+  background: var(--registration-tint);
+}
+
+.join-registration-choice input {
+  flex: 0 0 17px;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  accent-color: var(--maroon);
+}
+
+.join-registration-required {
+  color: var(--maroon);
+  font-weight: 800;
+}
+
+.join-registration-terms {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--registration-border);
+  background: var(--registration-tint);
+}
+
+.join-registration-terms-text p { white-space: pre-wrap; }
+
+.join-registration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+
+.join-registration-button {
+  min-height: 48px;
+  padding: .75rem 1.45rem;
+  border: 2px solid var(--maroon);
+  border-radius: 0;
+  background: var(--maroon);
+  color: #fff;
+  font-size: .875rem;
+  font-weight: 800;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.join-registration-button:hover:not(:disabled) {
+  border-color: #58002b;
+  background: #58002b;
+}
+
+.join-registration-button:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+#wsite-content .join-registration-status,
+#wsite-content .join-registration-notice {
+  margin: 0;
+  padding: .9rem 1rem;
+  border: 1px solid var(--registration-border);
+  border-left: 3px solid var(--maroon);
+  background: #fff;
+  color: var(--registration-muted);
+}
+
+#wsite-content .join-registration-status[data-tone="error"] { color: #890026; }
+#wsite-content .join-registration-status[data-tone="success"] { color: #254c35; }
+
+@media (max-width: 550px) {
+  .join-registration-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 380px) {
+  .join-registration-choice { width: 100%; }
+}

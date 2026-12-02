@@ -1,0 +1,108 @@
+export const JOIN_SECTIONS = ['Woodwinds', 'Brass', 'Drumline', 'Color Guard', 'Drum Major'] as const;
+export type JoinSection = typeof JOIN_SECTIONS[number];
+
+export const JOIN_INSTRUMENTS = {
+  Woodwinds: ['Flute', 'Piccolo', 'Clarinet', 'Bass Clarinet', 'Alto Saxophone', 'Tenor Saxophone', 'Baritone Saxophone'],
+  Brass: ['Trombone', 'Bass Trombone', 'Mellophone', 'Baritone', 'Sousaphone', 'Contrabass Tuba', 'Trumpet', 'Bass Trumpet'],
+  Drumline: ['Snare Drum', 'Bass Drum', 'Quad Toms'],
+} as const;
+
+export const JOIN_YEARS = ['First year', 'Second year', 'Third year', 'Fourth year', 'Fifth year', 'Graduate studies', 'Other'] as const;
+export const JOIN_PROGRAMS = [
+  'Arts & Science', 'Business', 'Computer Science', 'Economics', 'Engineering',
+  'Environmental & Earth Sciences', 'Health Sciences', 'Humanities',
+  'Integrated Biomedical Engineering & Health Sciences', 'Integrated Science', 'Kinesiology',
+  'Life Sciences', 'Mathematics & Statistics', 'Medical Radiation Sciences', 'Midwifery',
+  'Music', 'Nursing', 'Physical & Chemical Sciences', 'Social Sciences', 'Technology', 'Other / Undeclared',
+] as const;
+
+type JoinTerms = { version: string; imagePath: string; text: string };
+
+// Set the version, approved image, and accessible text together when registration opens.
+export const JOIN_TERMS: JoinTerms | null = null;
+
+export function needsJoinInstrument(section: string): section is keyof typeof JOIN_INSTRUMENTS {
+  return section === 'Woodwinds' || section === 'Brass' || section === 'Drumline';
+}
+
+export const JOIN_FIELD_LIMITS = {
+  fullName: 120,
+  discordUsername: 80,
+  email: 254,
+  instrument: 80,
+} as const;
+
+export type JoinSubmission = {
+  fullName: string;
+  discordUsername: string;
+  email: string;
+  year: string;
+  program: string;
+  section: JoinSection;
+  instrument: string | null;
+  ownsInstrument: boolean | null;
+  agrees: true;
+};
+
+export type JoinValidationResult =
+  | { ok: true; submission: JoinSubmission }
+  | { ok: false; field?: keyof JoinSubmission; error: string };
+
+function readText(value: unknown, max: number): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed && trimmed.length <= max && !/[\u0000-\u001f\u007f]/u.test(trimmed) ? trimmed : null;
+}
+
+function isOneOf<const T extends string>(choices: readonly T[], value: unknown): value is T {
+  return typeof value === 'string' && choices.some(choice => choice === value);
+}
+
+export function validateJoinSubmission(input: unknown): JoinValidationResult {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { ok: false, error: 'Enter your information to submit the form.' };
+  }
+  const fields = input as Record<string, unknown>;
+  const fullName = readText(fields.fullName, JOIN_FIELD_LIMITS.fullName);
+  if (!fullName) return { ok: false, field: 'fullName', error: 'Enter your full name.' };
+
+  const discordUsername = readText(fields.discordUsername, JOIN_FIELD_LIMITS.discordUsername);
+  if (!discordUsername) return { ok: false, field: 'discordUsername', error: 'Enter your Discord username.' };
+
+  const email = readText(fields.email, JOIN_FIELD_LIMITS.email);
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)) {
+    return { ok: false, field: 'email', error: 'Enter a valid email address.' };
+  }
+
+  const { year, program } = fields;
+  if (!isOneOf(JOIN_YEARS, year)) return { ok: false, field: 'year', error: 'Select your year.' };
+
+  if (!isOneOf(JOIN_PROGRAMS, program)) return { ok: false, field: 'program', error: 'Select your program.' };
+
+  const { section } = fields;
+  if (!isOneOf(JOIN_SECTIONS, section)) {
+    return { ok: false, field: 'section', error: 'Select the section you are interested in joining.' };
+  }
+
+  let instrument: string | null = null;
+  let ownsInstrument: boolean | null = null;
+  if (needsJoinInstrument(section)) {
+    instrument = readText(fields.instrument, JOIN_FIELD_LIMITS.instrument);
+    if (!instrument || !isOneOf<string>(JOIN_INSTRUMENTS[section], instrument)) {
+      return { ok: false, field: 'instrument', error: 'Select the instrument you would like to play.' };
+    }
+    if (typeof fields.ownsInstrument !== 'boolean') {
+      return { ok: false, field: 'ownsInstrument', error: 'Select whether you have your own instrument.' };
+    }
+    ownsInstrument = fields.ownsInstrument;
+  }
+
+  if (fields.agrees !== true) {
+    return { ok: false, field: 'agrees', error: 'Please agree to the terms and conditions.' };
+  }
+
+  return {
+    ok: true,
+    submission: { fullName, discordUsername, email, year, program, section, instrument, ownsInstrument, agrees: true },
+  };
+}

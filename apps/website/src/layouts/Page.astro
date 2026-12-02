@@ -52,12 +52,15 @@ const galleryApiBase = import.meta.env.PUBLIC_GALLERY_API_URL || (import.meta.en
     <style is:inline set:html={touchNavigationCss} />
     <style is:inline set:html={faqCss} />
     <style is:inline set:html={contentBlocksCss} />
+    <slot name="head" />
   </head>
   <body class={page.bodyClass}>
     <Navigation items={site.navigation} current={canonicalPath} logo={site.logo} width={logo.width} height={logo.height} client:load />
     <main id="main-content" tabindex="-1" class="main-wrap">
       <Fragment set:html={page.bannerHtml} />
-      {isGallery ? <div id="wsite-content" class="wsite-elements wsite-not-footer"><Gallery years={galleryData.years} photoYears={galleryData.photoYears} videoYears={galleryData.videoYears} initialYear={initialYear} initialType={initialType} initialItems={galleryData.albums[String(initialYear) as keyof typeof galleryData.albums] as MediaItem[]} preferredYear={preferredYear} apiBase={galleryApiBase} client:load /></div> : <div id="wsite-content" class="wsite-elements wsite-not-footer" set:html={page.contentHtml} />}
+      <div id="wsite-content" class="wsite-elements wsite-not-footer">
+        {isGallery ? <Gallery years={galleryData.years} photoYears={galleryData.photoYears} videoYears={galleryData.videoYears} initialYear={initialYear} initialType={initialType} initialItems={galleryData.albums[String(initialYear) as keyof typeof galleryData.albums] as MediaItem[]} preferredYear={preferredYear} apiBase={galleryApiBase} client:load /> : <slot name="content"><Fragment set:html={page.contentHtml} /></slot>}
+      </div>
     </main>
     <Footer />
     <ImageExperience client:load />

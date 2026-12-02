@@ -25,6 +25,7 @@ await writeFile(path.join(output, '_routes.json'), `${JSON.stringify({
     '/original/*',
     '/api/gallery*',
     '/api/content/*',
+    '/api/join',
     '/media/*',
     '/files/*',
     '/faq',

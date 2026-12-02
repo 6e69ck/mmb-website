@@ -11,7 +11,7 @@ export function applyJoinUpdates(html) {
   const paragraph = text => $('.paragraph').filter((_, el) => $(el).text().includes(text)).first();
   const interested = paragraph('We provide all members with an instrument or flag plus music instruction, free!');
   if (!interested.length) throw new Error('Cannot locate the original Interested paragraph.');
-  interested.html(interested.html().replace('fill out the form below!', 'fill out the Google form!'));
+  interested.html(interested.html().replace('fill out the form below!', 'fill out the form!'));
   interested.append('<br>Rehearsals are drop-in, so you can come try!');
 
   const interestForm = interested.closest('form');
@@ -26,10 +26,11 @@ export function applyJoinUpdates(html) {
   actionRow.append($('.join-discord-button').first().remove());
   signupWrapper.remove();
   $('.join-discord-cta').remove();
-  signup.removeClass('wsite-button wsite-button-small wsite-button-normal').addClass('join-google-form-button');
+  signup.removeClass('wsite-button wsite-button-small wsite-button-normal').addClass('join-form-button');
+  signup.attr('href', '/join/form').removeAttr('target rel');
   signup.find('.wsite-button-inner').removeClass('wsite-button-inner');
   // Replace the whole old wrapper so its reCAPTCHA sibling and hidden fields
-  // disappear with the form; move the original Google link rather than copy it.
+  // disappear with the form; move the signup button into the action row.
   formWrapper.empty().addClass('join-interest').append(interestHeading, interested);
   interested.closest('.wsite-multicol').addClass('join-main-columns');
 
