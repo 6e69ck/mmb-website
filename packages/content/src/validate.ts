@@ -2,6 +2,7 @@ import {
   CONTENT_ASSET_PREFIX,
   PAGE_METADATA,
   extractDriveFolderId,
+  isHexColor,
   isPageSlug,
   type ContentImage,
   type DocumentFileType,
@@ -95,6 +96,7 @@ function cleanAnchor(value: unknown, label: string): string {
 }
 
 function cleanBackground(value: unknown): SectionBackground {
+  if (isHexColor(value)) return value.toLowerCase() as SectionBackground;
   return value === 'gray' ? 'gray' : 'white';
 }
 
@@ -386,6 +388,14 @@ export function validateBlock(raw: unknown, index: number): PageBlock {
         throw new ContentValidationError('Enter a valid https://drive.google.com/drive/folders/... link.');
       }
       const fallbackLabel = cleanText(obj.fallbackLabel, 'Folder button label', 160);
+      if (obj.documents !== undefined && (!Array.isArray(obj.documents) || obj.documents.length > 100)) {
+        throw new ContentValidationError('Meeting minutes must contain 0 to 100 uploaded documents.');
+      }
+      const documents = obj.documents?.map((doc, docIndex) => validateDocumentRef(doc, `Document ${docIndex + 1}`));
+      if (obj.driveFileEdits !== undefined && (!Array.isArray(obj.driveFileEdits) || obj.driveFileEdits.length > 100)) {
+        throw new ContentValidationError('Meeting minutes can customize up to 100 synced files.');
+      }
+      const driveFileEdits = obj.driveFileEdits?.map((doc, docIndex) => validateDocumentRef(doc, `Synced file ${docIndex + 1}`));
       const sortOrder =
         obj.sortOrder === 'name-asc' || obj.sortOrder === 'modified-desc' ? obj.sortOrder : 'name-desc';
       return {
@@ -398,6 +408,8 @@ export function validateBlock(raw: unknown, index: number): PageBlock {
         groupBySubfolder: obj.groupBySubfolder !== false,
         sortOrder,
         showDates: obj.showDates !== false,
+        ...(documents?.length ? { documents } : {}),
+        ...(driveFileEdits?.length ? { driveFileEdits } : {}),
         background,
       };
     }

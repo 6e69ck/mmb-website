@@ -3,7 +3,6 @@ import {
   newBlockId,
   type ContentImage,
   type PageBlock,
-  type SectionBackground,
   type TeamGroupBlock,
   type TeamMember,
 } from '@mmb/content';
@@ -13,6 +12,7 @@ import { processPhoto } from '../media-processing';
 import { Icon } from '../ui';
 import { resolveImageUrl, type AdminMode } from './asset-urls';
 import RichTextEditor from './RichTextEditor';
+import SectionColorPicker from './SectionColorPicker';
 import { useDragAutoScroll } from './useDragAutoScroll';
 import './team-editor.css';
 
@@ -691,22 +691,9 @@ export default function TeamEditor({
                         </select>
                       </label>
 
-                      <label className="team-inline-select">
-                        <span>Background</span>
-                        <select
-                          aria-label={`${group.heading || 'Section'} background`}
-                          value={group.background || 'white'}
-                          onChange={e =>
-                            updateGroup(group.id, prev => ({
-                              ...prev,
-                              background: (e.target.value === 'gray' ? 'gray' : 'white') as SectionBackground,
-                            }))
-                          }
-                        >
-                          <option value="white">White</option>
-                          <option value="gray">Gray</option>
-                        </select>
-                      </label>
+                      <SectionColorPicker label={`${group.heading || 'Section'} background`}
+                        value={group.background ?? (group.layout === 'leaders' ? 'gray' : 'white')}
+                        onChange={background => updateGroup(group.id, prev => ({ ...prev, background }))} />
 
                       <div className="team-section-buttons">
                         <button

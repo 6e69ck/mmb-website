@@ -1,3 +1,6 @@
+import { isSafeDocumentFilename } from '@mmb/content';
+import { attachmentDisposition } from '../../../admin-dashboard/worker/types';
+
 interface OriginalImageObject {
   body: ReadableStream<Uint8Array>;
   size: number;
@@ -21,18 +24,27 @@ const contentTypes: Record<string, string> = {
   jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', svg: 'image/svg+xml',
   tif: 'image/tiff', tiff: 'image/tiff', webp: 'image/webp',
 };
+const documentExtensions = new Set(['pdf', 'xlsx', 'xls', 'csv', 'docx']);
 
 export async function onRequest(context: OriginalImageContext): Promise<Response> {
   const { request } = context;
   let filename: string;
-  try { filename = decodeURIComponent(new URL(request.url).pathname.slice('/original/'.length)); }
+  const url = new URL(request.url);
+  try { filename = decodeURIComponent(url.pathname.slice('/original/'.length)); }
   catch { return new Response('Not found', { status: 404 }); }
   // The captured assets are flat files. Never permit decoded separators or traversal.
   if (!/^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/.test(filename)) return new Response('Not found', { status: 404 });
   const extension = filename.slice(filename.lastIndexOf('.') + 1).toLowerCase();
   const contentType = contentTypes[extension];
   // Fonts, stylesheets, PDFs, and other original assets stay on Pages static hosting.
-  if (!contentType) return context.next();
+  if (!contentType) {
+    const name = url.searchParams.get('download');
+    const response = await context.next();
+    if (!name || !isSafeDocumentFilename(name) || !documentExtensions.has(extension) || !response.ok) return response;
+    const headers = new Headers(response.headers);
+    headers.set('Content-Disposition', attachmentDisposition(name));
+    return new Response(response.body, { status: response.status, headers });
+  }
   if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
 
   try {

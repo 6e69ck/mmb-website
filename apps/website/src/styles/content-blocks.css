@@ -160,15 +160,15 @@
 .mmb-doc-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px;
   margin-top: 16px;
 }
 
 .mmb-doc-card {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
+  gap: 10px;
+  padding: 8px 12px;
   border: 1px solid #dcdcdc;
   background: #fff;
 }
@@ -196,7 +196,9 @@
   font-size: 15px;
   font-weight: 700;
   text-decoration: none;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mmb-doc-title:hover {
@@ -208,6 +210,18 @@
   margin-top: 3px;
   color: #666;
   font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#wsite-content .mmb-custom-background :is(.wsite-content-title, .paragraph, .mmb-rich-list, .mmb-section-subtitle, .mmb-image-caption, .mmb-team-pronouns, .mmb-team-role, .mmb-empty-note) {
+  color: var(--mmb-section-foreground);
+}
+
+#wsite-content .mmb-custom-background :is(.paragraph, .mmb-rich-list) a {
+  color: var(--mmb-section-foreground);
+  text-decoration: underline;
 }
 
 .mmb-doc-action,
@@ -272,11 +286,10 @@
 
 .mmb-minutes-item {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
-  padding: 12px 16px;
+  gap: 8px;
+  padding: 8px 12px;
   border-bottom: 1px solid #ececec;
 }
 
@@ -285,10 +298,13 @@
 }
 
 .mmb-minutes-link {
+  min-width: 0;
   color: #222;
   font-weight: 600;
   text-decoration: none;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .mmb-minutes-link:hover {
@@ -297,6 +313,7 @@
 }
 
 .mmb-minutes-meta {
+  flex-shrink: 0;
   color: #666;
   font-size: 12px;
 }
@@ -340,11 +357,11 @@
     font-size: clamp(18px, 5vw, 24px);
   }
 
-  .mmb-doc-card {
-    flex-wrap: wrap;
-  }
-
   .mmb-doc-action {
-    width: 100%;
+    min-width: 0;
+    flex-shrink: 0;
+    min-height: 36px;
+    padding: 6px 8px;
+    font-size: 10px;
   }
 }

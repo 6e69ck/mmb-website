@@ -13,6 +13,13 @@ export interface Env {
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
+
+export function attachmentDisposition(filename: string): string {
+  const fallback = filename.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  const encoded = encodeURIComponent(filename).replace(/['()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${fallback}"; filename*=UTF-8''${encoded}`;
+}
+
 export const isLocal = (request: Request, env: Env) => env.ENVIRONMENT === 'development' && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(request.url).hostname);
 export function json(data: unknown, status = 200, headers: HeadersInit = {}) {
   return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...Object.fromEntries(new Headers(headers)) } });

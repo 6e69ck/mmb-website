@@ -9,6 +9,7 @@ import {
 import { Icon } from '../ui';
 import { type AdminMode } from './asset-urls';
 import { BlockEditorBody } from './BlockEditors';
+import SectionColorPicker from './SectionColorPicker';
 import { useDragAutoScroll } from './useDragAutoScroll';
 
 const BLOCK_CATALOG: Array<{ type: PageBlockType; label: string; description: string }> = [
@@ -288,22 +289,10 @@ export default function BlockComposer({
                   <span className="block-type-pill">{block.type}</span>
                 </button>
                 <div className="block-card-actions">
-                  {'background' in block && (
-                    <select
-                      aria-label="Section background"
-                      className="block-bg-select"
-                      value={block.background || 'white'}
-                      onChange={e =>
-                        onChange(
-                          blocks.map(b =>
-                            b.id === block.id ? ({ ...b, background: e.target.value === 'gray' ? 'gray' : 'white' } as PageBlock) : b
-                          )
-                        )
-                      }
-                    >
-                      <option value="white">White bg</option>
-                      <option value="gray">Gray bg</option>
-                    </select>
+                  {block.type !== 'divider' && (
+                    <SectionColorPicker value={block.background} onChange={background =>
+                      onChange(blocks.map(b => b.id === block.id ? { ...block, background } : b))
+                    } />
                   )}
                   <button type="button" className="icon-button" aria-label="Duplicate block" onClick={() => duplicateBlock(index)}>
                     <Icon name="copy" size={16} />

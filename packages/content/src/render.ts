@@ -1,6 +1,9 @@
 import {
   assetPublicUrl,
+  documentDownloadUrl,
+  isHexColor,
   richTextToPlainText,
+  sectionBackgroundColor,
   type ContentImage,
   type DocumentRef,
   type DriveFileEntry,
@@ -10,6 +13,7 @@ import {
   type PageBlock,
   type PageDocument,
   type RichTextBlock,
+  type SectionBackground,
   type TeamMember,
 } from './schema.ts';
 import { isSafeUrl } from './validate.ts';
@@ -88,11 +92,19 @@ function renderRichText(blocks: RichTextBlock[], extraClass = ''): string {
     .join('\n');
 }
 
-function sectionWrap(innerHtml: string, background: 'white' | 'gray' = 'white', extraSectionClass = '', extraAttrs = ''): string {
-  const bgStyle = background === 'gray' ? 'background-color: #e9e9e9; background-image: none;' : 'background-color: #ffffff; background-image: none;';
+function sectionWrap(innerHtml: string, background: SectionBackground = 'white', extraSectionClass = '', extraAttrs = ''): string {
+  const color = sectionBackgroundColor(background);
+  const styled = isHexColor(background);
+  const channels = [1, 3, 5].map(offset => {
+    const s = Number.parseInt(color.slice(offset, offset + 2), 16) / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+  const foreground = luminance > 0.179 ? '#000000' : '#ffffff';
+  const bgStyle = `background-color: ${color}; background-image: none;${styled ? ` --mmb-section-foreground: ${foreground};` : ''}`;
   const wrapClass = ['wsite-section-wrap', extraSectionClass].filter(Boolean).join(' ');
   return `<div class="${wrapClass}"${extraAttrs}>
-  <div class="wsite-section wsite-body-section" style="height: auto; ${bgStyle}">
+  <div class="wsite-section wsite-body-section${styled ? ' mmb-custom-background' : ''}" style="height: auto; ${bgStyle}">
     <div class="wsite-section-content">
       <div class="container">
         <div class="wsite-section-elements">
@@ -129,14 +141,20 @@ function renderDocumentCard(doc: DocumentRef, options: RenderOptions): string {
   const size = formatBytes(doc.sizeBytes);
   const metaParts = [fileBadgeLabel(doc.fileType), size].filter(Boolean).join(' · ');
   const showFilename = doc.filename && doc.filename !== doc.label;
+  const downloadUrl = documentDownloadUrl(doc, href);
+  const download = doc.legacyPath && !doc.assetKey && doc.fileType !== 'link' ? ` download="${escapeAttr(doc.filename)}"` : '';
   return `<article class="mmb-doc-card">
   <div class="mmb-doc-badge" aria-hidden="true">${escapeHtml(fileBadgeLabel(doc.fileType))}</div>
   <div class="mmb-doc-info">
-    <a class="mmb-doc-title" href="${escapeAttr(href)}"${target}>${escapeHtml(doc.label)}</a>
-    <div class="mmb-doc-meta">${showFilename ? `<span>${escapeHtml(doc.filename)}</span> · ` : ''}<span>${escapeHtml(metaParts)}</span></div>
+    <a class="mmb-doc-title" href="${escapeAttr(href)}"${target} title="${escapeAttr(doc.label)}">${escapeHtml(doc.label)}</a>
+    <div class="mmb-doc-meta">${showFilename ? `<span title="${escapeAttr(doc.filename)}">${escapeHtml(doc.filename)}</span> · ` : ''}<span>${escapeHtml(metaParts)}</span></div>
   </div>
-  <a class="mmb-doc-action" href="${escapeAttr(href)}"${target} title="${escapeAttr(`Open ${doc.filename || doc.label}`)}">${doc.fileType === 'link' ? 'Open' : 'Download'}</a>
+  <a class="mmb-doc-action" href="${escapeAttr(downloadUrl)}"${target}${download} title="${escapeAttr(`Open ${doc.filename || doc.label}`)}">${doc.fileType === 'link' ? 'Open' : 'Download'}</a>
 </article>`;
+}
+
+function renderDocumentList(documents: DocumentRef[], options: RenderOptions): string {
+  return `<div class="mmb-doc-list">${documents.map(doc => renderDocumentCard(doc, options)).join('\n')}</div>`;
 }
 
 function renderTeamMemberCard(member: TeamMember, layout: 'executives' | 'leaders', options: RenderOptions): string {
@@ -176,17 +194,20 @@ function formatIsoDate(iso: string): string {
   return date.toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
-function renderDriveFileList(files: DriveFileEntry[], block: DriveMinutesBlock): string {
+function renderDriveFileList(files: DriveFileEntry[], block: DriveMinutesBlock, options: RenderOptions): string {
   const sorted = sortDriveFiles(files, block.sortOrder);
+  const edits = new Map(block.driveFileEdits?.map(edit => [edit.id, edit]));
   if (!sorted.length) return '';
   return `<ul class="mmb-minutes-list">${sorted
     .map(file => {
+      const edit = edits.get(file.id);
+      if (edit) return `<li>${renderDocumentCard(edit, options)}</li>`;
       const dateStr = block.showDates ? formatIsoDate(file.modifiedTime) : '';
       const sizeStr = formatBytes(file.size);
       const meta = [dateStr, sizeStr].filter(Boolean).join(' · ');
       const href = isSafeUrl(file.webViewLink) ? file.webViewLink : '#';
       return `<li class="mmb-minutes-item">
-        <a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer" class="mmb-minutes-link">${escapeHtml(file.name)}</a>
+        <a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer" class="mmb-minutes-link" title="${escapeAttr(file.name)}">${escapeHtml(file.name)}</a>
         ${meta ? `<span class="mmb-minutes-meta">${escapeHtml(meta)}</span>` : ''}
       </li>`;
     })
@@ -203,11 +224,13 @@ function renderDriveMinutes(block: DriveMinutesBlock, options: RenderOptions): s
   const folderLink = folderHref
     ? `<p class="mmb-drive-folder-link"><a class="mmb-drive-button" href="${escapeAttr(folderHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(block.fallbackLabel || 'Open Google Drive Folder')}</a></p>`
     : '';
+  const uploadedMinutes = block.documents?.length ? renderDocumentList(block.documents, options) : '';
 
   if (!cache || (!cache.rootFiles.length && !cache.subfolders.length)) {
     return `<h2 class="wsite-content-title">${escapeHtml(block.heading)}</h2>
       ${folderLink}
-      ${!folderHref ? '<p class="mmb-empty-note">Meeting minutes folder is not configured yet.</p>' : ''}`;
+      ${uploadedMinutes}
+      ${!folderHref && !uploadedMinutes ? '<p class="mmb-empty-note">Meeting minutes folder is not configured yet.</p>' : ''}`;
   }
 
   const parts: string[] = [];
@@ -219,17 +242,18 @@ function renderDriveMinutes(block: DriveMinutesBlock, options: RenderOptions): s
     );
     for (const folder of folders) {
       if (!folder.files.length) continue;
-      parts.push(`<div class="mmb-minutes-group"><h3 class="mmb-minutes-group-heading">${escapeHtml(folder.name)}</h3>${renderDriveFileList(folder.files, block)}</div>`);
+      parts.push(`<div class="mmb-minutes-group"><h3 class="mmb-minutes-group-heading">${escapeHtml(folder.name)}</h3>${renderDriveFileList(folder.files, block, options)}</div>`);
     }
     if (cache.rootFiles.length) {
-      parts.push(`<div class="mmb-minutes-group">${folders.length ? '<h3 class="mmb-minutes-group-heading">Other Minutes</h3>' : ''}${renderDriveFileList(cache.rootFiles, block)}</div>`);
+      parts.push(`<div class="mmb-minutes-group">${folders.length ? '<h3 class="mmb-minutes-group-heading">Other Minutes</h3>' : ''}${renderDriveFileList(cache.rootFiles, block, options)}</div>`);
     }
   } else {
     const allFiles = [...cache.rootFiles, ...cache.subfolders.flatMap(sub => sub.files)];
-    parts.push(renderDriveFileList(allFiles, block));
+    parts.push(renderDriveFileList(allFiles, block, options));
   }
 
   return `<div class="mmb-drive-header"><h2 class="wsite-content-title">${escapeHtml(block.heading)}</h2>${folderLink}</div>
+    ${uploadedMinutes}
     ${parts.join('\n')}`;
 }
 
@@ -296,13 +320,13 @@ function renderBlock(block: PageBlock, options: RenderOptions): string {
       const cards = block.members.map(member => renderTeamMemberCard(member, block.layout, options)).join('\n');
       const inner = `<h2 id="${headingId}" class="wsite-content-title team-group-heading">${escapeHtml(block.heading)}</h2>
         <div class="${gridClass}">${cards}</div>`;
-      const wrapped = sectionWrap(inner, block.layout === 'leaders' ? 'gray' : block.background);
+      const wrapped = sectionWrap(inner, block.background ?? (block.layout === 'leaders' ? 'gray' : 'white'));
       return `<section class="${sectionClass}" aria-labelledby="${headingId}">${wrapped}</section>`;
     }
     case 'document-list': {
       const subtitle = block.subtitle ? `<p class="mmb-section-subtitle">${escapeHtml(block.subtitle)}</p>` : '';
       const docs = block.documents.length
-        ? `<div class="mmb-doc-list">${block.documents.map(doc => renderDocumentCard(doc, options)).join('\n')}</div>`
+        ? renderDocumentList(block.documents, options)
         : '<p class="mmb-empty-note">No documents listed yet.</p>';
       return sectionWrap(
         `<h2 class="wsite-content-title">${escapeHtml(block.heading)}</h2>${subtitle}${docs}`,

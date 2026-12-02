@@ -3,8 +3,6 @@ import {
   extractDriveFolderId,
   newBlockId,
   type ContentImage,
-  type DocumentFileType,
-  type DocumentRef,
   type DriveFolderCache,
   type PageBlock,
   type TeamMember,
@@ -13,17 +11,10 @@ import { api, uploadContentAsset } from '../api';
 import ImageViewerModal, { extractFilename, type ImageViewerItem } from '../ImageViewerModal';
 import { processPhoto } from '../media-processing';
 import { Icon } from '../ui';
-import { resolveDocumentUrl, resolveImageUrl, type AdminMode } from './asset-urls';
+import { resolveImageUrl, type AdminMode } from './asset-urls';
 import RichTextEditor from './RichTextEditor';
-
-function inferDocType(filename: string, mime: string): DocumentFileType {
-  if (mime === 'application/pdf' || /\.pdf$/i.test(filename)) return 'pdf';
-  if (mime.includes('spreadsheetml') || /\.xlsx$/i.test(filename)) return 'xlsx';
-  if (mime === 'application/vnd.ms-excel' || /\.xls$/i.test(filename)) return 'xls';
-  if (mime === 'text/csv' || /\.csv$/i.test(filename)) return 'csv';
-  if (mime.includes('wordprocessingml') || /\.docx$/i.test(filename)) return 'docx';
-  return 'pdf';
-}
+import DocumentListEditor from './DocumentListEditor';
+import SyncedMinutesEditor from './SyncedMinutesEditor';
 
 function moveItem<T>(items: T[], from: number, to: number): T[] {
   if (to < 0 || to >= items.length || from === to) return items;
@@ -151,26 +142,6 @@ export function BlockEditorBody({
 }) {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [localError, setLocalError] = useState('');
-
-  async function uploadDocumentFile(file: File, onUploaded: (doc: DocumentRef) => void) {
-    setBusyKey(file.name);
-    setLocalError('');
-    try {
-      const uploaded = await uploadContentAsset(file);
-      onUploaded({
-        id: newBlockId(),
-        label: uploaded.filename,
-        filename: uploaded.filename,
-        assetKey: uploaded.assetKey,
-        sizeBytes: uploaded.sizeBytes,
-        fileType: inferDocType(uploaded.filename, uploaded.contentType),
-      });
-    } catch (caught) {
-      setLocalError(caught instanceof Error ? caught.message : 'Document upload failed.');
-    } finally {
-      setBusyKey(null);
-    }
-  }
 
   switch (block.type) {
     case 'heading':
@@ -516,106 +487,8 @@ export function BlockEditorBody({
               <input value={block.subtitle || ''} onChange={e => onChange({ ...block, subtitle: e.target.value || undefined })} />
             </label>
           </div>
-          <div className="sublist-header">
-            <strong>Documents ({block.documents.length})</strong>
-            <div className="sublist-buttons">
-              <label className="button button-primary button-sm file-picker">
-                <Icon name="upload" size={14} />
-                <span>{busyKey ? 'Uploading…' : 'Upload PDF / XLSX / DOCX'}</span>
-                <input
-                  type="file"
-                  accept=".pdf,.xlsx,.xls,.csv,.docx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                  disabled={Boolean(busyKey)}
-                  onChange={e => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (file) {
-                      void uploadDocumentFile(file, newDoc =>
-                        onChange({ ...block, documents: [...block.documents, newDoc] })
-                      );
-                    }
-                  }}
-                />
-              </label>
-            </div>
-          </div>
-          {localError && <div className="form-error">{localError}</div>}
-          <div className="nested-list">
-            {block.documents.map((doc, idx) => {
-              const docHref = resolveDocumentUrl(doc, mode);
-              return (
-                <div className="nested-item" key={doc.id}>
-                  <div className="field-row">
-                    <label>
-                      <span>Display title</span>
-                      <input
-                        value={doc.label}
-                        onChange={e =>
-                          onChange({
-                            ...block,
-                            documents: block.documents.map(d => (d.id === doc.id ? { ...d, label: e.target.value } : d)),
-                          })
-                        }
-                      />
-                    </label>
-                    <div className="doc-file-cell">
-                      <span className="field-sub-label">File ({doc.fileType.toUpperCase()})</span>
-                      <div className="doc-file-links">
-                        {docHref ? (
-                          <a className="doc-file-link" href={docHref} target="_blank" rel="noopener noreferrer">
-                            {doc.filename}
-                          </a>
-                        ) : (
-                          <span className="doc-file-name">{doc.filename}</span>
-                        )}
-                        <div className="doc-file-buttons">
-                          {docHref && (
-                            <a className="button button-secondary button-sm" href={docHref} target="_blank" rel="noopener noreferrer">
-                              <Icon name="arrow" size={13} /> {doc.fileType === 'link' ? 'Open' : 'View / Download'}
-                            </a>
-                          )}
-                          <label className="button button-secondary button-sm file-picker">
-                            <Icon name="upload" size={13} />
-                            <span>Replace</span>
-                            <input
-                              type="file"
-                              accept=".pdf,.xlsx,.xls,.csv,.docx,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                              disabled={Boolean(busyKey)}
-                              onChange={e => {
-                                const file = e.target.files?.[0];
-                                e.target.value = '';
-                                if (file) {
-                                  void uploadDocumentFile(file, uploaded =>
-                                    onChange({
-                                      ...block,
-                                      documents: block.documents.map(d =>
-                                        d.id === doc.id
-                                          ? {
-                                              ...uploaded,
-                                              id: doc.id,
-                                              label: doc.label && doc.label !== doc.filename ? doc.label : uploaded.filename,
-                                            }
-                                          : d
-                                      ),
-                                    })
-                                  );
-                                }
-                              }}
-                            />
-                          </label>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="nested-actions">
-                    <button type="button" className="icon-button" aria-label="Move document up" disabled={idx === 0} onClick={() => onChange({ ...block, documents: moveItem(block.documents, idx, idx - 1) })}><Icon name="up" size={15} /></button>
-                    <button type="button" className="icon-button" aria-label="Move document down" disabled={idx === block.documents.length - 1} onClick={() => onChange({ ...block, documents: moveItem(block.documents, idx, idx + 1) })}><Icon name="down" size={15} /></button>
-                    <button type="button" className="icon-button danger" aria-label="Remove document" onClick={() => onChange({ ...block, documents: block.documents.filter(d => d.id !== doc.id) })}><Icon name="trash" size={15} /></button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <DocumentListEditor documents={block.documents} mode={mode}
+            onChange={documents => onChange({ ...block, documents })} />
         </div>
       );
 
@@ -706,34 +579,11 @@ export function BlockEditorBody({
               <span>Show modified dates</span>
             </label>
           </div>
+          <DocumentListEditor documents={block.documents || []} mode={mode}
+            onChange={documents => onChange({ ...block, documents })} />
           {cache && (
-            <div className="drive-cache-summary">
-              <strong>
-                Synced {new Date(cache.syncedAt).toLocaleString()} — {cache.subfolders.length} subfolders,{' '}
-                {cache.rootFiles.length + cache.subfolders.reduce((sum, s) => sum + s.files.length, 0)} files
-              </strong>
-              <ul>
-                {cache.subfolders.map(sub => (
-                  <li key={sub.id}>
-                    <strong>{sub.name}</strong> ({sub.files.length} files)
-                    {sub.files.length > 0 && (
-                      <ul className="drive-subfile-list">
-                        {sub.files.slice(0, 6).map(file => (
-                          <li key={file.id}>
-                            <a href={file.webViewLink} target="_blank" rel="noopener noreferrer">{file.name}</a>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                ))}
-                {cache.rootFiles.slice(0, 6).map(file => (
-                  <li key={file.id}>
-                    <a href={file.webViewLink} target="_blank" rel="noopener noreferrer">{file.name}</a>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <SyncedMinutesEditor cache={cache} edits={block.driveFileEdits || []} mode={mode}
+              onChange={driveFileEdits => onChange({ ...block, driveFileEdits })} />
           )}
         </div>
       );

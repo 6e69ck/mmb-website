@@ -140,7 +140,15 @@ export type DocumentRef = {
   fileType: DocumentFileType;
 };
 
-export type SectionBackground = 'white' | 'gray';
+export type SectionBackground = 'white' | 'gray' | `#${string}`;
+
+export function isHexColor(value: unknown): value is `#${string}` {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+}
+
+export function sectionBackgroundColor(value?: SectionBackground): `#${string}` {
+  return isHexColor(value) ? value : value === 'gray' ? '#e9e9e9' : '#ffffff';
+}
 
 export type HeadingBlock = {
   id: string;
@@ -243,6 +251,8 @@ export type DriveMinutesBlock = {
   groupBySubfolder: boolean;
   sortOrder: 'name-desc' | 'name-asc' | 'modified-desc';
   showDates: boolean;
+  documents?: DocumentRef[];
+  driveFileEdits?: DocumentRef[];
   background?: SectionBackground;
 };
 
@@ -348,6 +358,16 @@ export function assetPublicUrl(assetKey: string, origin = ''): string {
   return origin ? `${origin.replace(/\/+$/, '')}${encoded}` : encoded;
 }
 
+export function documentDownloadUrl(doc: DocumentRef, href: string): string {
+  if (doc.fileType === 'link' || (!doc.assetKey && !doc.legacyPath?.startsWith('/original/'))) return href;
+  return `${href}?${new URLSearchParams({ download: doc.filename })}`;
+}
+
+export function isSafeDocumentFilename(name: string): boolean {
+  return Boolean(name.trim()) && name.length <= 240 && name !== '.' && name !== '..' &&
+    !/[<>:"/\\|?*\u0000-\u001f\u007f]/.test(name);
+}
+
 export function collectPageAssetKeys(doc: PageDocument): string[] {
   const keys = new Set<string>();
   const addImage = (img?: ContentImage) => {
@@ -362,7 +382,12 @@ export function collectPageAssetKeys(doc: PageDocument): string[] {
         for (const member of block.members) addImage(member.photo);
         break;
       case 'document-list':
-        for (const item of block.documents) {
+        for (const item of block.documents || []) {
+          if (item.assetKey) keys.add(item.assetKey);
+        }
+        break;
+      case 'drive-minutes':
+        for (const item of [...(block.documents || []), ...(block.driveFileEdits || [])]) {
           if (item.assetKey) keys.add(item.assetKey);
         }
         break;

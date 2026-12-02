@@ -12,6 +12,7 @@ import {
   extractDriveFolderId,
   isPageSlug,
   isSafeContentAssetKey,
+  isSafeDocumentFilename,
   validatePageInput,
   validateStoredPageDocument,
   type DriveFolderCache,
@@ -20,7 +21,7 @@ import {
 } from '@mmb/content';
 import { authenticate } from './auth';
 import { isDriveCacheStale, loadDriveCache, syncDriveFolder } from './drive';
-import { ApiError, bodyJson, boundedBytes, isLocal, json, type Env } from './types';
+import { ApiError, attachmentDisposition, bodyJson, boundedBytes, isLocal, json, type Env } from './types';
 
 const publicHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -201,10 +202,13 @@ export async function publicContentFile(request: Request, env: Env, path: string
   if (!head) throw new ApiError(404, 'File not found.');
 
   const contentType = head.httpMetadata?.contentType || 'application/octet-stream';
-  const filename = key.split('/').pop() || 'file';
-  const disposition = INLINE_SERVE_TYPES.has(contentType)
+  const requestedName = new URL(request.url).searchParams.get('download');
+  const namedDownload = requestedName !== null && isSafeDocumentFilename(requestedName) &&
+    (CONTENT_DOC_TYPES as readonly string[]).includes(contentType);
+  const filename = namedDownload ? requestedName : key.split('/').pop() || 'file';
+  const disposition = !namedDownload && INLINE_SERVE_TYPES.has(contentType)
     ? 'inline'
-    : `attachment; filename="${filename.replaceAll('"', '')}"`;
+    : attachmentDisposition(filename);
 
   const etag = head.httpEtag || `"${head.etag}"`;
   const headers = new Headers({

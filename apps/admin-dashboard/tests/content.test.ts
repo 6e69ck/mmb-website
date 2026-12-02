@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderPageHtml } from '@mmb/content';
 import worker from '../worker/index';
 import { MockR2 } from './mock-r2';
 
@@ -126,6 +127,12 @@ describe('admin page editing, assets, R2 history, and Drive sync', () => {
     expect(servedXlsx.status).toBe(200);
     expect(servedXlsx.headers.get('Content-Disposition')).toContain('attachment');
 
+    const renamed = await request(`${xlsxData.url}?download=Budget+%C3%A9.xlsx`, { host: MEDIA_ORIGIN });
+    expect(renamed.headers.get('Content-Disposition')).toContain("filename*=UTF-8''Budget%20%C3%A9.xlsx");
+    expect(new Uint8Array(await renamed.arrayBuffer())).toEqual(XLSX);
+    const unsafe = await request(`${xlsxData.url}?download=../other.xlsx`, { host: MEDIA_ORIGIN });
+    expect(unsafe.headers.get('Content-Disposition')).toContain('filename="budget.xlsx"');
+
     const publicApi = await json('/api/content/constitution');
     expect(publicApi.response.status).toBe(200);
     expect(publicApi.data.page.revision).toBe(1);
@@ -207,6 +214,37 @@ describe('admin page editing, assets, R2 history, and Drive sync', () => {
     expect(synced.data.cache.rootFiles).toHaveLength(1);
     expect(synced.data.cache.subfolders).toHaveLength(1);
     expect(synced.data.cache.subfolders[0].files[0].name).toBe('Sept 2025 Minutes.pdf');
+    const uploaded = await request('/api/admin/content/assets', {
+      method: 'POST',
+      raw: true,
+      headers: { 'Content-Type': 'application/pdf', 'X-Filename': 'minutes.pdf' },
+      body: PDF,
+    });
+    expect(uploaded.status).toBe(201);
+    const file = await uploaded.json() as { assetKey: string; url: string };
+    const saved = await json('/api/admin/pages/executive-meeting-minutes', 'PUT', {
+      expectedRevision: 0,
+      seo: { title: 'Meeting Minutes', description: '' },
+      blocks: [{
+        id: 'minutes',
+        type: 'drive-minutes',
+        heading: 'Meeting Minutes',
+        folderUrl: 'https://drive.google.com/drive/folders/rootFolder123456',
+        background: '#7A003C',
+        driveFileEdits: [{
+          id: 'minFile1', label: 'September minutes', filename: 'Minutes - September.pdf',
+          assetKey: file.assetKey, fileType: 'pdf',
+        }],
+      }],
+    });
+    expect(saved.response.status).toBe(200);
+    const html = renderPageHtml(saved.data.page, { driveCaches: saved.data.driveCaches });
+    expect(html).toContain('background-color: #7a003c');
+    expect(html).toContain('--mmb-section-foreground: #ffffff');
+    expect(html).toContain('September minutes');
+    expect(html).toContain('download=Minutes+-+September.pdf');
+    const replacement = await request(file.url, { host: MEDIA_ORIGIN });
+    expect(replacement.status).toBe(200);
     expect(PNG.length).toBeGreaterThan(0);
   });
 });
