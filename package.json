@@ -16,7 +16,7 @@
     "bot:check-config": "pnpm --filter @mmb/discord-bot exec tsx src/index.ts --check-config",
     "gallery:migrate": "pnpm --filter @mmb/admin-dashboard gallery:migrate",
     "images:migrate": "pnpm --filter @mmb/admin-dashboard images:migrate",
-    "deploy:admin": "pnpm --filter @mmb/admin-dashboard deploy",
+    "deploy:admin": "pnpm --filter @mmb/admin-dashboard run deploy",
     "release": "node scripts/deploy-all.mjs",
     "deploy:bot": "node scripts/deploy-bot.mjs",
     "deploy:pages": "node scripts/deploy-pages.mjs",
