@@ -8,12 +8,6 @@ export interface Env {
   PUBLIC_MEDIA_ORIGIN: string;
   ACCESS_TEAM_DOMAIN?: string;
   ACCESS_AUD?: string;
-  CONTENT_GITHUB_REPO?: string;
-  CONTENT_GITHUB_BRANCH?: string;
-  CONTENT_GITHUB_TOKEN?: string;
-  CONTENT_GITHUB_APP_ID?: string;
-  CONTENT_GITHUB_APP_PRIVATE_KEY?: string;
-  CONTENT_GITHUB_INSTALLATION_ID?: string;
   GOOGLE_DRIVE_API_KEY?: string;
 }
 export class ApiError extends Error {

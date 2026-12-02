@@ -14,10 +14,9 @@ pnpm + Turborepo monorepo for the public website, admin dashboard, and Discord u
 ## Architecture & Data Sources
 
 - **Public Website (`apps/website`)**: Static Astro build (`apps/website/src/data/prepared-site.json` + `/original/` assets). Cloudflare Pages Functions serve live gallery/page data from the private `mmb-media` R2 bucket (`MEDIA`), using `HTMLRewriter` middleware to inject published page HTML, SEO tags, and JSON-LD at the edge with clean URLs (`/faq`, `/our-team`, `/budget`, `/constitution`, `/executive-meeting-minutes`).
-- **Admin Dashboard (`apps/admin-dashboard`)**: Manages both the media gallery and editable pages behind Cloudflare Access (auto-bypassed on loopback in local dev). Uses optimistic locking (`expectedRevision` / `expectedUpdatedAt`) and magic-byte validation for uploaded images and documents.
+- **Admin Dashboard (`apps/admin-dashboard`)**: Manages the media gallery and editable pages behind Cloudflare Access (auto-bypassed on loopback in local dev). Page revisions and restores are stored in R2. Draft and history previews open on the public site's layout in a separate tab. The dashboard uses optimistic locking (`expectedRevision` / `expectedUpdatedAt`) and magic-byte validation for uploaded images and documents.
 - **Shared R2 Bucket (`mmb-media`)**: Stores `gallery/v1/catalog.json`, `media/*`, `original/*`, `content/v1/pages/<slug>.json`, `content/v1/history/<slug>/*`, `content/v1/cache/drive/<folderId>.json`, and `content/assets/*`.
 - **Optional Integrations**:
-  - **GitHub content repo** (`CONTENT_GITHUB_*`): Mirrors page revisions for Git history. Pages can publish and restore R2 revisions while GitHub is unavailable. The dashboard reports GitHub write failures.
   - **Google Drive API v3** (`GOOGLE_DRIVE_API_KEY`): Syncs shared Meeting Minutes folders into R2 cache with background edge refresh.
   - **Discord Bot (`apps/discord-bot`)**: Uploads channel image attachments directly to `mmb-media` via S3 credentials.
 
@@ -35,7 +34,7 @@ No `.env` file is required for local website/admin development. Local R2 storage
 | File | Scope | Purpose |
 | --- | --- | --- |
 | `.env.example` | Root Node scripts & Discord bot | R2 S3 keys, Discord bot token/channel, optional Cloudflare API token |
-| `apps/admin-dashboard/.dev.vars.example` | Worker & Pages Functions | Cloudflare Access (`ACCESS_*`), GitHub history (`CONTENT_GITHUB_*`), Google Drive (`GOOGLE_DRIVE_API_KEY`) |
+| `apps/admin-dashboard/.dev.vars.example` | Worker & Pages Functions | Cloudflare Access (`ACCESS_*`), Google Drive (`GOOGLE_DRIVE_API_KEY`) |
 | `apps/website/.env.example` | Astro frontend | Optional `PUBLIC_GALLERY_API_URL` override |
 
 ## Common Commands

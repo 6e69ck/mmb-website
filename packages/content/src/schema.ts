@@ -284,7 +284,6 @@ export type PageDocument = {
   schemaVersion: 1;
   slug: PageSlug;
   revision: number;
-  gitSha?: string;
   commitMessage?: string;
   updatedAt: string;
   updatedBy: string;

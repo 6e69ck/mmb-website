@@ -20,13 +20,6 @@ import {
 } from '@mmb/content';
 import { authenticate } from './auth';
 import { isDriveCacheStale, loadDriveCache, syncDriveFolder } from './drive';
-import {
-  commitPageToGitHub,
-  getPageVersionFromGitHub,
-  isGitHubConfigured,
-  listPageHistoryFromGitHub,
-  type PageVersionSummary,
-} from './github';
 import { ApiError, bodyJson, boundedBytes, isLocal, json, type Env } from './types';
 
 const publicHeaders = {
@@ -236,35 +229,40 @@ export async function publicContentFile(request: Request, env: Env, path: string
 
 async function listR2History(bucket: R2Bucket, slug: PageSlug, limit = 25) {
   const prefix = `${CONTENT_HISTORY_PREFIX}${slug}/rev-`;
-  const listed = await bucket.list({ prefix, limit: 100 });
-  const versions: Array<{ rev: number; mirrored: boolean; summary: PageVersionSummary }> = [];
-  for (const obj of listed.objects) {
-    const revMatch = obj.key.match(/\/rev-(\d+)\.json$/);
-    if (!revMatch) continue;
-    const rev = Number(revMatch[1]);
-    const stored = await bucket.get(obj.key);
+  const entries: Array<{ key: string; revision: number }> = [];
+  let cursor: string | undefined;
+  do {
+    const listed = await bucket.list({ prefix, cursor });
+    for (const { key } of listed.objects) {
+      const revision = Number(key.match(/\/rev-(\d+)\.json$/)?.[1]);
+      if (Number.isSafeInteger(revision)) entries.push({ key, revision });
+    }
+    cursor = listed.truncated ? listed.cursor : undefined;
+  } while (cursor);
+
+  // R2 lists lexicographically, so sort revision numbers before reading snapshots.
+  entries.sort((a, b) => b.revision - a.revision);
+  const versions = [];
+  for (const { key, revision } of entries) {
+    const stored = await bucket.get(key);
     if (!stored) continue;
     try {
-      const parsed = validateStoredPageDocument(await stored.json());
+      const page = validateStoredPageDocument(await stored.json());
+      if (page.slug !== slug || page.revision !== revision) continue;
       versions.push({
-        rev,
-        mirrored: Boolean(parsed.gitSha),
-        summary: {
-          versionId: `rev-${rev}`,
-          shortId: `v${rev}`,
-          message: parsed.commitMessage || `Revision ${rev}`,
-          author: parsed.updatedBy,
-          timestamp: parsed.updatedAt,
-          source: 'r2',
-        },
+        versionId: `rev-${revision}`,
+        shortId: `v${revision}`,
+        message: page.commitMessage || `Revision ${revision}`,
+        author: page.updatedBy,
+        timestamp: page.updatedAt,
+        source: 'r2',
       });
+      if (versions.length === limit) break;
     } catch {
-      // Skip malformed historical snapshot
+      // Skip malformed historical snapshots.
     }
   }
-  return versions
-    .sort((a, b) => b.rev - a.rev)
-    .slice(0, limit);
+  return versions;
 }
 
 async function getR2HistoryVersion(bucket: R2Bucket, slug: PageSlug, versionId: string): Promise<PageDocument> {
@@ -279,12 +277,6 @@ async function getR2HistoryVersion(bucket: R2Bucket, slug: PageSlug, versionId: 
   }
 }
 
-function getHistoryVersion(env: Env, slug: PageSlug, versionId: string) {
-  return versionId.startsWith('rev-') || !isGitHubConfigured(env)
-    ? getR2HistoryVersion(env.MEDIA, slug, versionId)
-    : getPageVersionFromGitHub(env, slug, versionId);
-}
-
 async function savePage(
   env: Env,
   slug: PageSlug,
@@ -293,10 +285,9 @@ async function savePage(
     blocks: PageDocument['blocks'];
     commitMessage?: string;
     expectedRevision?: number;
-    expectedGitSha?: string;
   },
   email: string
-): Promise<{ page: PageDocument; driveCaches: Record<string, DriveFolderCache>; githubWarning?: string }> {
+): Promise<{ page: PageDocument; driveCaches: Record<string, DriveFolderCache> }> {
   const current = await loadPage(env.MEDIA, slug);
   if (input.expectedRevision !== undefined && input.expectedRevision !== current.page.revision) {
     throw new ApiError(409, 'This page was updated by another administrator. Refresh before saving.');
@@ -316,22 +307,6 @@ async function savePage(
     seo: input.seo,
     blocks: input.blocks,
   };
-
-  let githubWarning: string | undefined;
-  if (isGitHubConfigured(env)) {
-    try {
-      const committed = await commitPageToGitHub(env, slug, nextDoc, {
-        authorEmail: email,
-        commitMessage,
-        expectedGitSha: input.expectedGitSha ?? current.page.gitSha,
-      });
-      nextDoc.gitSha = committed.fileSha;
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 409) throw error;
-      githubWarning = error instanceof ApiError ? error.message : 'The GitHub history copy could not be saved.';
-      if (!(error instanceof ApiError)) console.warn('GitHub content integration request did not complete.');
-    }
-  }
 
   const serialized = JSON.stringify(nextDoc, null, 2);
   const saved = await env.MEDIA.put(pageStorageKey(slug), serialized, {
@@ -359,7 +334,7 @@ async function savePage(
   }
 
   const driveCaches = await loadDriveCachesForPage(env.MEDIA, nextDoc);
-  return { page: nextDoc, driveCaches, githubWarning };
+  return { page: nextDoc, driveCaches };
 }
 
 export async function adminPages(request: Request, env: Env, email: string, path: string): Promise<Response> {
@@ -374,7 +349,6 @@ export async function adminPages(request: Request, env: Env, email: string, path
           path: meta.path,
           seeded: exists,
           revision: page.revision,
-          gitSha: page.gitSha || null,
           updatedAt: page.updatedAt,
           updatedBy: page.updatedBy,
           title: page.seo.title,
@@ -384,7 +358,7 @@ export async function adminPages(request: Request, env: Env, email: string, path
     );
     return json({
       pages,
-      historyProvider: isGitHubConfigured(env) ? 'github' : 'r2',
+      historyProvider: 'r2',
       driveConfigured: Boolean(env.GOOGLE_DRIVE_API_KEY?.trim()),
     });
   }
@@ -405,7 +379,7 @@ export async function adminPages(request: Request, env: Env, email: string, path
         page,
         seeded: exists,
         driveCaches,
-        historyProvider: isGitHubConfigured(env) ? 'github' : 'r2',
+        historyProvider: 'r2',
         driveConfigured: Boolean(env.GOOGLE_DRIVE_API_KEY?.trim()),
       });
     }
@@ -421,8 +395,7 @@ export async function adminPages(request: Request, env: Env, email: string, path
       if (expectedRevision !== undefined && (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0)) {
         throw new ApiError(400, 'Invalid expectedRevision.');
       }
-      const expectedGitSha = typeof body.expectedGitSha === 'string' && body.expectedGitSha ? body.expectedGitSha : undefined;
-      const result = await savePage(env, slug, { ...validated, expectedRevision, expectedGitSha }, email);
+      const result = await savePage(env, slug, { ...validated, expectedRevision }, email);
       return json(result);
     }
     throw new ApiError(405, 'This method is not supported.');
@@ -430,26 +403,18 @@ export async function adminPages(request: Request, env: Env, email: string, path
 
   if (action === 'history' && request.method === 'GET') {
     if (versionId) {
-      return json({ page: await getHistoryVersion(env, slug, versionId) });
+      const page = await getR2HistoryVersion(env.MEDIA, slug, versionId);
+      return json({ page, driveCaches: await loadDriveCachesForPage(env.MEDIA, page) });
     }
-    const gitVersions = isGitHubConfigured(env)
-      ? await listPageHistoryFromGitHub(env, slug).catch(() => [])
-      : [];
-    const r2Versions = await listR2History(env.MEDIA, slug);
-    const versions = [
-      ...gitVersions,
-      ...r2Versions.filter(version => !gitVersions.length || !version.mirrored).map(version => version.summary),
-    ].sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).slice(0, 25);
-    return json({ versions, provider: gitVersions.length ? 'github' : 'r2' });
+    return json({ versions: await listR2History(env.MEDIA, slug), provider: 'r2' });
   }
 
   if (action === 'rollback' && !versionId && request.method === 'POST') {
     const body = await bodyJson(request, 2 * 1024 * 1024);
     const targetVersion = typeof body.versionId === 'string' ? body.versionId.trim() : '';
     if (!targetVersion) throw new ApiError(400, 'Choose a version to restore.');
-    const targetDoc = await getHistoryVersion(env, slug, targetVersion);
+    const targetDoc = await getR2HistoryVersion(env.MEDIA, slug, targetVersion);
     const expectedRevision = body.expectedRevision !== undefined ? Number(body.expectedRevision) : undefined;
-    const expectedGitSha = typeof body.expectedGitSha === 'string' && body.expectedGitSha ? body.expectedGitSha : undefined;
     const customMsg = typeof body.commitMessage === 'string' ? body.commitMessage.trim().slice(0, 240) : '';
     const commitMessage = customMsg || `Restore ${PAGE_METADATA[slug].label} to ${targetVersion.slice(0, 7)}`;
     const result = await savePage(
@@ -460,7 +425,6 @@ export async function adminPages(request: Request, env: Env, email: string, path
         blocks: targetDoc.blocks,
         commitMessage,
         expectedRevision,
-        expectedGitSha,
       },
       email
     );

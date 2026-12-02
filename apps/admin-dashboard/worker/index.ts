@@ -9,7 +9,6 @@ import {
   publicContent,
   publicContentFile,
 } from './content';
-import { isGitHubConfigured } from './github';
 import { items, safeMediaKey } from './items';
 import { uploads } from './uploads';
 import { ApiError, isLocal, json, type Env } from './types';
@@ -111,7 +110,6 @@ export default {
           email,
           mediaOrigin: env.PUBLIC_MEDIA_ORIGIN,
           mode: isLocal(request, env) ? 'local' : 'production',
-          githubConfigured: isGitHubConfigured(env),
           driveConfigured: Boolean(env.GOOGLE_DRIVE_API_KEY?.trim()),
         });
       }

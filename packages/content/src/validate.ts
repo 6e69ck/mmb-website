@@ -479,13 +479,11 @@ export function validateStoredPageDocument(raw: unknown): PageDocument {
   const { seo, blocks } = validatePageInput(obj.slug, obj);
   const updatedAt = cleanText(obj.updatedAt, 'updatedAt', 64, true);
   const updatedBy = cleanText(obj.updatedBy, 'updatedBy', 200, true);
-  const gitSha = typeof obj.gitSha === 'string' && /^[a-f0-9]{7,64}$/i.test(obj.gitSha) ? obj.gitSha : undefined;
   const commitMessage = typeof obj.commitMessage === 'string' ? obj.commitMessage.slice(0, 240) : undefined;
   return {
     schemaVersion: 1,
     slug: obj.slug,
     revision: obj.revision as number,
-    ...(gitSha ? { gitSha } : {}),
     ...(commitMessage ? { commitMessage } : {}),
     updatedAt,
     updatedBy,

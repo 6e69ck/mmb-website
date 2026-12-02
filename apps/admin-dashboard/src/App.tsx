@@ -11,7 +11,6 @@ type Session = {
   email: string;
   mediaOrigin: string;
   mode: 'local' | 'production';
-  githubConfigured?: boolean;
   driveConfigured?: boolean;
 };
 type ItemResult = { item: GalleryItem; revision: number };

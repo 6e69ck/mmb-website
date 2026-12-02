@@ -50,7 +50,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('admin page editing, assets, GitHub history, and Drive sync', () => {
+describe('admin page editing, assets, R2 history, and Drive sync', () => {
   it('enforces auth and CSRF boundaries for admin page endpoints', async () => {
     env.ENVIRONMENT = 'production';
     expect((await request('/api/admin/pages')).status).toBeGreaterThanOrEqual(400);
@@ -170,111 +170,6 @@ describe('admin page editing, assets, GitHub history, and Drive sync', () => {
     expect(restored.data.page.revision).toBe(3);
     expect(restored.data.page.seo.title).toBe('FAQ v1');
     expect(restored.data.page.blocks[0].text).toBe('First Heading');
-  });
-
-  it('commits page JSON to GitHub content repo and reads GitHub commit history when configured', async () => {
-    env.CONTENT_GITHUB_REPO = 'mmb/content-repo';
-    env.CONTENT_GITHUB_BRANCH = 'main';
-    env.CONTENT_GITHUB_TOKEN = 'ghp_test_token';
-
-    const storedV1 = {
-      schemaVersion: 1,
-      slug: 'budget',
-      revision: 1,
-      commitMessage: 'Initial budget',
-      updatedAt: '2026-11-24T01:00:00.000Z',
-      updatedBy: 'nickly88@pm.me',
-      seo: { title: 'Budget - MMB', description: 'Budgets' },
-      blocks: [{ id: 'b1', type: 'heading', text: '2025-2026', align: 'left' }],
-    };
-
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = typeof input === 'string' ? input : input.url;
-      const method = init?.method || 'GET';
-      if (url.includes('/contents/pages/budget.json') && method === 'GET' && !url.includes('ref=abc1234')) {
-        return new Response(JSON.stringify({ sha: '1234abc' }), { status: 200 });
-      }
-      if (url.includes('/contents/pages/budget.json') && method === 'PUT') {
-        const body = JSON.parse(String(init?.body));
-        expect(body.sha).toBe('1234abc');
-        expect(body.author.email).toBe('nickly88@pm.me');
-        return new Response(JSON.stringify({ commit: { sha: 'def4567' }, content: { sha: '2345abc' } }), { status: 200 });
-      }
-      if (url.includes('/commits?path=pages%2Fbudget.json')) {
-        return new Response(
-          JSON.stringify([
-            {
-              sha: 'abc1234567890',
-              commit: { message: 'Initial budget', author: { email: 'nickly88@pm.me', date: '2026-11-24T01:00:00.000Z' } },
-            },
-          ]),
-          { status: 200 }
-        );
-      }
-      if (url.includes('/contents/pages%2Fbudget.json?ref=abc1234567890')) {
-        const b64 = Buffer.from(JSON.stringify(storedV1), 'utf8').toString('base64');
-        return new Response(JSON.stringify({ encoding: 'base64', content: b64 }), { status: 200 });
-      }
-      return new Response('Unexpected fetch', { status: 500 });
-    });
-
-    const saved = await json('/api/admin/pages/budget', 'PUT', {
-      expectedRevision: 0,
-      commitMessage: 'Publish budget',
-      seo: { title: 'Budget - MMB', description: 'Budgets' },
-      blocks: [{ id: 'b1', type: 'heading', text: '2026-2027', align: 'left' }],
-    });
-    expect(saved.response.status).toBe(200);
-    expect(saved.data.page.gitSha).toBe('2345abc');
-
-    const history = await json('/api/admin/pages/budget/history');
-    expect(history.response.status).toBe(200);
-    expect(history.data.provider).toBe('github');
-    expect(history.data.versions[0].versionId).toBe('abc1234567890');
-
-    const preview = await json('/api/admin/pages/budget/history/abc1234567890');
-    expect(preview.response.status).toBe(200);
-    expect(preview.data.page.blocks[0].text).toBe('2025-2026');
-    expect(fetchMock).toHaveBeenCalled();
-  });
-
-  it('publishes and restores R2 revisions when GitHub denies writes', async () => {
-    env.CONTENT_GITHUB_REPO = 'mmb/content-repo';
-    env.CONTENT_GITHUB_TOKEN = 'test-token';
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
-      const url = typeof input === 'string' ? input : input.url;
-      if (init?.method === 'PUT') return new Response(null, { status: 403 });
-      if (url.includes('/commits?')) {
-        return Response.json([{ sha: 'abc1234567890', commit: { author: { date: '2026-01-01T00:00:00Z' } } }]);
-      }
-      return Response.json({ sha: 'file_sha' });
-    });
-
-    for (const [i, title] of ['First team revision', 'Second team revision'].entries()) {
-      const saved = await json('/api/admin/pages/our-team', 'PUT', {
-        expectedRevision: i,
-        seo: { title, description: 'Team' },
-        blocks: [{ id: 'team-heading', type: 'heading', text: title, align: 'left' }],
-      });
-      expect(saved.response.status).toBe(200);
-      expect(saved.data.githubWarning).toContain('HTTP 403');
-      expect(saved.data.page.gitSha).toBeUndefined();
-    }
-
-    const published = await json('/api/content/our-team');
-    expect(published.data.page.seo.title).toBe('Second team revision');
-    const history = await json('/api/admin/pages/our-team/history');
-    expect(history.data.versions.map((version: { versionId: string }) => version.versionId))
-      .toEqual(['rev-2', 'rev-1', 'abc1234567890']);
-    const preview = await json('/api/admin/pages/our-team/history/rev-1');
-    expect(preview.data.page.seo.title).toBe('First team revision');
-    const restored = await json('/api/admin/pages/our-team/rollback', 'POST', {
-      versionId: 'rev-1',
-      expectedRevision: 2,
-    });
-    expect(restored.response.status).toBe(200);
-    expect(restored.data.page.revision).toBe(3);
-    expect(restored.data.page.seo.title).toBe('First team revision');
   });
 
   it('syncs Google Drive meeting minutes folder and caches subfolders in R2', async () => {

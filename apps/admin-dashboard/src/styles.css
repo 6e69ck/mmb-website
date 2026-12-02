@@ -324,7 +324,6 @@ svg { flex-shrink: 0; }
 
 .editor-workspace { display: grid; gap: 20px; align-items: start; }
 .editor-workspace.view-edit { grid-template-columns: minmax(0, 1fr); }
-.editor-workspace.view-preview { grid-template-columns: minmax(0, 1fr); }
 .editor-workspace.view-split { grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); }
 
 .preview-pane { position: sticky; top: 18px; border: 1px solid var(--line); background: #fff; overflow: hidden; }
@@ -401,23 +400,17 @@ svg { flex-shrink: 0; }
 
 .history-modal-body { padding: 18px 24px 24px; }
 .history-empty { color: var(--muted); font-size: 13px; }
-.history-layout { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 16px; }
 .history-list { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow: auto; display: flex; flex-direction: column; gap: 8px; }
 .history-list li { padding: 10px 12px; border: 1px solid var(--line); background: #fff; display: flex; flex-direction: column; gap: 4px; }
-.history-list li.is-selected { border-color: var(--maroon); background: #faf5f7; }
 .history-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
-.history-sha { font-family: monospace; font-weight: 700; color: var(--maroon); }
+.history-version { font-family: monospace; font-weight: 700; color: var(--maroon); }
 .history-list strong { font-size: 13px; }
 .history-list small { font-size: 11px; color: var(--muted); }
 .history-actions { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
-.history-preview-pane { border: 1px solid var(--line); background: #fafafa; min-height: 360px; display: flex; }
-.history-preview-pane iframe { width: 100%; height: 60vh; border: 0; background: #fff; }
-.history-preview-empty { margin: auto; padding: 24px; text-align: center; color: var(--muted); font-size: 13px; }
 
 @media (max-width: 1100px) {
   .editor-workspace.view-split { grid-template-columns: minmax(0, 1fr); }
   .preview-pane { position: static; }
-  .history-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 650px) {

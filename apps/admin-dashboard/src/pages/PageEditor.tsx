@@ -14,20 +14,20 @@ import websiteTeamCss from '../../../website/src/styles/team-sections.css?raw';
 import { api, ApiError } from '../api';
 import { Icon } from '../ui';
 import { siteOriginFor } from './asset-urls';
+import { openPagePreview, type PageContentSnapshot } from './page-preview';
 import BlockComposer from './BlockComposer';
 import FaqEditor from './FaqEditor';
-import HistoryDrawer, { type PagePublishResult } from './HistoryDrawer';
+import HistoryDrawer from './HistoryDrawer';
 import TeamEditor from './TeamEditor';
 
 type PageLoadResult = {
   page: PageDocument;
   seeded: boolean;
   driveCaches: Record<string, DriveFolderCache>;
-  historyProvider: 'github' | 'r2';
   driveConfigured: boolean;
 };
 
-type ViewMode = 'edit' | 'rearrange' | 'split' | 'preview';
+type ViewMode = 'edit' | 'rearrange' | 'split';
 
 const pageCache = new Map<PageSlug, PageLoadResult>();
 const inflightPrefetches = new Map<PageSlug, Promise<PageLoadResult | null>>();
@@ -72,12 +72,12 @@ export default function PageEditor({
   const [seo, setSeo] = useState<PageSeo>(() => initial?.page.seo ?? { title: meta.defaultTitle, description: meta.defaultDescription });
   const [blocks, setBlocks] = useState<PageBlock[]>(() => initial?.page.blocks ?? []);
   const [driveCaches, setDriveCaches] = useState<Record<string, DriveFolderCache>>(() => initial?.driveCaches ?? {});
-  const [historyProvider, setHistoryProvider] = useState<'github' | 'r2'>(() => initial?.historyProvider ?? 'r2');
   const [driveConfigured, setDriveConfigured] = useState(() => initial?.driveConfigured ?? false);
   const [loading, setLoading] = useState(() => !initial);
   const [showSpinner, setShowSpinner] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [previewError, setPreviewError] = useState('');
   const [commitMessage, setCommitMessage] = useState('');
   const [viewMode, setViewMode] = useState<ViewMode>('edit');
   const [seoOpen, setSeoOpen] = useState(false);
@@ -125,7 +125,6 @@ export default function PageEditor({
 
         const nextDriveCaches = res.driveCaches || {};
         pageCache.set(slug, { ...res, driveCaches: nextDriveCaches });
-        setHistoryProvider(res.historyProvider);
         setDriveConfigured(res.driveConfigured);
 
         const nextSnapshot = serializePageSnapshot(res.page, nextDriveCaches);
@@ -178,14 +177,13 @@ export default function PageEditor({
     setSaving(true);
     setError('');
     try {
-      const res = await api<PagePublishResult>(`/api/admin/pages/${slug}`, {
+      const res = await api<PageContentSnapshot>(`/api/admin/pages/${slug}`, {
         method: 'PUT',
         body: JSON.stringify({
           seo,
           blocks,
           commitMessage: commitMessage.trim() || undefined,
           expectedRevision: serverPage.revision,
-          ...(serverPage.gitSha ? { expectedGitSha: serverPage.gitSha } : {}),
         }),
       });
       const nextDriveCaches = res.driveCaches || {};
@@ -194,7 +192,6 @@ export default function PageEditor({
         page: res.page,
         seeded: true,
         driveCaches: nextDriveCaches,
-        historyProvider,
         driveConfigured,
       });
       setServerPage(res.page);
@@ -203,7 +200,7 @@ export default function PageEditor({
       setDriveCaches(nextDriveCaches);
       setCommitMessage('');
       onDirtyChange(false);
-      onNotify?.([`Published revision ${res.page.revision} to the live website.`, res.githubWarning].filter(Boolean).join(' '));
+      onNotify?.(`Published revision ${res.page.revision} to the live website.`);
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 409) {
         setError('Another administrator published changes while you were editing. Refresh the page to load the latest version before publishing.');
@@ -269,7 +266,15 @@ export default function PageEditor({
 </html>`;
   }, [previewDocument, driveCaches, mode]);
 
-  const liveUrl = mode === 'local' ? `http://127.0.0.1:4323${meta.path}` : `https://mmb.nickly.me${meta.path}`;
+  const liveUrl = `${siteOriginFor(mode)}${meta.path}`;
+  const preview = async () => {
+    setPreviewError('');
+    try {
+      await openPagePreview(mode, slug, async () => ({ page: previewDocument, driveCaches }));
+    } catch (caught) {
+      setPreviewError(caught instanceof Error ? caught.message : 'Could not open the preview.');
+    }
+  };
 
   return (
     <div className="page-editor-root">
@@ -279,10 +284,9 @@ export default function PageEditor({
           {serverPage && (
             <p className="page-status-line">
               Revision {serverPage.revision}
-              {serverPage.gitSha ? ` · Git ${serverPage.gitSha.slice(0, 7)}` : ''}
               {serverPage.updatedBy && serverPage.updatedBy !== 'unseeded' ? ` · Last updated by ${serverPage.updatedBy}` : ''}
               {' · '}
-              <span className="history-badge">{serverPage.gitSha && historyProvider === 'github' ? 'GitHub history' : 'R2 revision history'}</span>
+              <span className="history-badge">R2 revision history</span>
             </p>
           )}
         </div>
@@ -329,8 +333,8 @@ export default function PageEditor({
               <button type="button" aria-pressed={viewMode === 'split'} onClick={() => setViewMode('split')}>
                 Split view
               </button>
-              <button type="button" aria-pressed={viewMode === 'preview'} onClick={() => setViewMode('preview')}>
-                <Icon name="eye" size={14} /> Live preview
+              <button type="button" onClick={() => void preview()}>
+                <Icon name="eye" size={14} /> Preview in new tab
               </button>
             </div>
             <div className="editor-commit-bar">
@@ -346,6 +350,8 @@ export default function PageEditor({
               />
             </div>
           </div>
+
+          {previewError && <div className="form-error" role="alert">{previewError}</div>}
 
           {seoOpen && (
             <section className="seo-panel" aria-label="Page SEO settings">
@@ -363,36 +369,34 @@ export default function PageEditor({
           )}
 
           <div className={`editor-workspace view-${viewMode === 'rearrange' ? 'edit' : viewMode}`}>
-            {viewMode !== 'preview' && (
-              <div className="editor-pane">
-                {slug === 'faq' ? (
-                  <FaqEditor blocks={blocks} mode={mode} onChange={setBlocks} rearrangeMode={viewMode === 'rearrange'} />
-                ) : slug === 'our-team' ? (
-                  <TeamEditor blocks={blocks} mode={mode} onChange={setBlocks} rearrangeMode={viewMode === 'rearrange'} />
-                ) : (
-                  <BlockComposer
-                    blocks={blocks}
-                    mode={mode}
-                    onChange={setBlocks}
-                    rearrangeMode={viewMode === 'rearrange'}
-                    driveCaches={driveCaches}
-                    onDriveCacheUpdated={cache => {
-                      setDriveCaches(prev => {
-                        const nextCaches = { ...prev, [cache.folderId]: cache };
-                        const cached = pageCache.get(slug);
-                        if (cached) {
-                          pageCache.set(slug, { ...cached, driveCaches: nextCaches });
-                          serverSnapshotRef.current = serializePageSnapshot(cached.page, nextCaches);
-                        }
-                        return nextCaches;
-                      });
-                    }}
-                    driveConfigured={driveConfigured}
-                  />
-                )}
-              </div>
-            )}
-            {(viewMode === 'split' || viewMode === 'preview') && (
+            <div className="editor-pane">
+              {slug === 'faq' ? (
+                <FaqEditor blocks={blocks} mode={mode} onChange={setBlocks} rearrangeMode={viewMode === 'rearrange'} />
+              ) : slug === 'our-team' ? (
+                <TeamEditor blocks={blocks} mode={mode} onChange={setBlocks} rearrangeMode={viewMode === 'rearrange'} />
+              ) : (
+                <BlockComposer
+                  blocks={blocks}
+                  mode={mode}
+                  onChange={setBlocks}
+                  rearrangeMode={viewMode === 'rearrange'}
+                  driveCaches={driveCaches}
+                  onDriveCacheUpdated={cache => {
+                    setDriveCaches(prev => {
+                      const nextCaches = { ...prev, [cache.folderId]: cache };
+                      const cached = pageCache.get(slug);
+                      if (cached) {
+                        pageCache.set(slug, { ...cached, driveCaches: nextCaches });
+                        serverSnapshotRef.current = serializePageSnapshot(cached.page, nextCaches);
+                      }
+                      return nextCaches;
+                    });
+                  }}
+                  driveConfigured={driveConfigured}
+                />
+              )}
+            </div>
+            {viewMode === 'split' && (
               <div className="preview-pane">
                 <div className="preview-pane-header">
                   <strong>Live Preview</strong>
@@ -414,15 +418,13 @@ export default function PageEditor({
           slug={slug}
           mode={mode}
           currentRevision={serverPage.revision}
-          currentGitSha={serverPage.gitSha}
           onClose={() => setHistoryOpen(false)}
-          onRestored={({ page: restored, driveCaches: restoredCaches, githubWarning }) => {
+          onRestored={({ page: restored, driveCaches: restoredCaches }) => {
             serverSnapshotRef.current = serializePageSnapshot(restored, restoredCaches);
             pageCache.set(slug, {
               page: restored,
               seeded: true,
               driveCaches: restoredCaches,
-              historyProvider,
               driveConfigured,
             });
             setServerPage(restored);
@@ -430,7 +432,7 @@ export default function PageEditor({
             setBlocks(restored.blocks);
             setDriveCaches(restoredCaches);
             onDirtyChange(false);
-            onNotify?.([`Restored ${meta.label} (now revision ${restored.revision}).`, githubWarning].filter(Boolean).join(' '));
+            onNotify?.(`Restored ${meta.label} (now revision ${restored.revision}).`);
           }}
         />
       )}
