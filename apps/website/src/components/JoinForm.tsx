@@ -183,7 +183,7 @@ export default function JoinForm() {
             {JOIN_INSTRUMENTS[instrumentSection].map(instrument => <option key={instrument}>{instrument}</option>)}
           </select>
         </label>
-        <fieldset className="join-registration-question">
+        <fieldset className="join-registration-question join-registration-ownership-question">
           <legend>Do you have your own instrument?<Required /></legend>
           <div className="join-registration-choices join-registration-ownership">
             {[['yes', 'Yes'], ['no', 'No']].map(([value, label]) => <label key={value} className="join-registration-choice">
@@ -191,10 +191,7 @@ export default function JoinForm() {
               <span>{label}</span>
             </label>)}
           </div>
-          <p className="join-registration-ownership-note">
-            <span className="join-registration-ownership-note-space" aria-hidden="true">{noInstrumentNote}</span>
-            <span role="status">{showOwnershipNote ? noInstrumentNote : null}</span>
-          </p>
+          <span className="join-registration-ownership-note" role="status">{showOwnershipNote ? noInstrumentNote : null}</span>
         </fieldset>
       </div>}
     </section>
