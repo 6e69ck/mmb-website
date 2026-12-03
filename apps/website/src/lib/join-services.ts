@@ -16,7 +16,7 @@ export async function siteVerify(secret: string, token: string) {
         headers: { 'Content-Type': 'application/json' },
         body,
         signal: AbortSignal.timeout(5000),
-        redirect: 'error',
+        redirect: 'manual',
       });
       const result = await response.json().catch(() => null) as SiteVerification | null;
       if (!response.ok || !result) console.warn('Turnstile Siteverify response unavailable', { status: response.status });
@@ -117,7 +117,7 @@ export async function sendJoinEmails(
         },
         body,
         signal: AbortSignal.timeout(6000),
-        redirect: 'error',
+        redirect: 'manual',
       });
       if (response.ok) {
         const result = await response.json() as { data?: { id?: string }[] };
