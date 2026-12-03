@@ -175,7 +175,7 @@ export default function JoinForm() {
           </label>)}
         </div>
       </fieldset>
-      {instrumentSection && <div key={instrumentSection} className="join-registration-fields">
+      {instrumentSection && <div key={instrumentSection} className="join-registration-fields join-registration-instrument-fields">
         <label className="join-registration-field">
           <span>What instrument would you like to play?<Required /></span>
           <select name="instrument" defaultValue="" required>

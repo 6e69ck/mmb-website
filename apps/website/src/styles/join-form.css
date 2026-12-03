@@ -2,6 +2,7 @@
   --registration-border: #e4dce0;
   --registration-muted: #5c5056;
   --registration-tint: #f7f2f4;
+  --registration-control-height: 46px;
   padding: clamp(1.75rem, 5vw, 4rem) clamp(1rem, 4vw, 2rem) clamp(3rem, 7vw, 5rem);
   background: var(--registration-tint);
   color: var(--ink);
@@ -110,12 +111,14 @@
   min-width: 0;
 }
 
+.join-registration-instrument-fields { align-items: end; }
+
 .join-registration-form .join-registration-field input,
 .join-registration-form .join-registration-field select {
   display: block;
   width: 100%;
   min-width: 0;
-  min-height: 46px;
+  min-height: var(--registration-control-height);
   padding: .6rem .75rem;
   border: 1px solid #a99ba3;
   border-radius: 0;
@@ -169,7 +172,12 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.join-registration-ownership > .join-registration-choice {
+  min-height: var(--registration-control-height);
+}
+
 .join-registration-ownership-question { position: relative; }
+.join-registration-ownership-question legend { margin-bottom: .35rem; }
 
 #wsite-content .join-registration-ownership-note {
   position: absolute;
