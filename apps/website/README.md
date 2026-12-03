@@ -21,7 +21,7 @@ pnpm verify
 
 The form at `/join/form` uses the versioned membership terms in `JOIN_TERMS` in `src/lib/join-form.ts`. Update the approved image, text, and version together when the terms change. Set `JOIN_TERMS` to `null` to switch the form to preview mode. On Cloudflare Pages, submissions go to the private `join-form/v1/submissions/` prefix in the website's R2 bucket.
 
-The production form uses the existing Turnstile widget on `mmb.nickly.me`. The site verifies its token before saving the submission or sending email. Set the settings shown in the root `.env.example` in the ignored root `.env`, then run `node scripts/configure-join-form.mjs` from the root to store the settings as encrypted bindings on the website's production Pages project. Deploy the website afterwards. `FORM_FROM_EMAIL` is a sender address on a domain verified in Resend. The notification goes to `FORM_RECIEVE_EMAIL` with Reply-To set to the applicant. The confirmation goes to the applicant.
+The production form uses the existing Turnstile widget on `mmb.nickly.me`. The site verifies its token before saving the submission or sending email. Set the settings shown in the root `.env.example` in the ignored root `.env`, then run `node scripts/configure-join-form.mjs` from the root to store the settings as encrypted bindings on the website's production Pages project. Deploy the website afterwards. `FORM_SEND_EMAIL` is a sender address on a domain verified in Resend. The notification goes to `FORM_RECIEVE_EMAIL` with Reply-To set to the applicant. The confirmation goes to the applicant.
 
 ## Content preservation
 

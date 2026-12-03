@@ -4,7 +4,7 @@ import { readJoinEmailConfig } from '../apps/website/src/lib/join-services.ts';
 const secret = process.env.TURNSTILE_SECRET?.trim();
 const mail = readJoinEmailConfig(process.env);
 if (!secret || !mail) {
-  console.error('Set TURNSTILE_SECRET, RESEND_API_KEY, FORM_RECIEVE_EMAIL, and FORM_FROM_EMAIL in the ignored root .env.');
+  console.error('Set TURNSTILE_SECRET, RESEND_API_KEY, FORM_RECIEVE_EMAIL, and FORM_SEND_EMAIL in the ignored root .env.');
   process.exit(1);
 }
 
@@ -17,7 +17,7 @@ try {
     TURNSTILE_SECRET: secret,
     RESEND_API_KEY: mail.apiKey,
     FORM_RECIEVE_EMAIL: mail.receive,
-    FORM_FROM_EMAIL: mail.from,
+    FORM_SEND_EMAIL: mail.from,
   };
   const env_vars = Object.fromEntries(
     Object.entries(values).map(([name, value]) => [name, { type: 'secret_text', value }]),

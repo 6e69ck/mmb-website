@@ -28,11 +28,12 @@ export interface JoinServiceEnv {
   RESEND_API_KEY?: string;
   FORM_RECIEVE_EMAIL?: string;
   FORM_FROM_EMAIL?: string;
+  FORM_SEND_EMAIL?: string;
 }
 
 export function readJoinEmailConfig(env: JoinServiceEnv) {
   const apiKey = env.RESEND_API_KEY?.trim();
-  const from = env.FORM_FROM_EMAIL?.trim();
+  const from = env.FORM_SEND_EMAIL?.trim() || env.FORM_FROM_EMAIL?.trim();
   const receive = env.FORM_RECIEVE_EMAIL?.trim();
   if (!apiKey || !from || !receive || !isJoinEmail(from) || !isJoinEmail(receive)) return null;
   return { apiKey, from, receive };
