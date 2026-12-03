@@ -18,12 +18,14 @@ export async function siteVerify(secret: string, token: string) {
         signal: AbortSignal.timeout(5000),
         redirect: 'error',
       });
-      const result = await response.json() as SiteVerification | null;
+      const result = await response.json().catch(() => null) as SiteVerification | null;
+      if (!response.ok || !result) console.warn('Turnstile Siteverify response unavailable', { status: response.status });
       if (result && response.status < 500 && !result['error-codes']?.includes('internal-error')) {
         return response.ok ? result : { success: false, 'error-codes': result['error-codes'] };
       }
-    } catch {
+    } catch (error) {
       // Retry an interrupted verification using the same idempotency key.
+      console.warn('Turnstile Siteverify request failed', { type: error instanceof Error ? error.name : 'UnknownError' });
     }
   }
   return null;
@@ -35,7 +37,9 @@ export async function verifyJoinTurnstile(secret: string, token: unknown, reques
   // The optional client IP can change between the browser challenge and the form POST.
   const result = await siteVerify(secret, token);
   const errors = result?.['error-codes'] || [];
-  if (!result || errors.includes('invalid-input-secret') || errors.includes('missing-input-secret') || errors.includes('bad-request')) {
+  const configurationError = errors.find(error => ['invalid-input-secret', 'missing-input-secret', 'bad-request'].includes(error));
+  if (configurationError) console.warn('Turnstile Siteverify configuration rejected', { code: configurationError });
+  if (!result || configurationError) {
     return { ok: false, code: 'verification-unavailable' };
   }
   if (errors.includes('timeout-or-duplicate')) return { ok: false, code: 'expired-token' };
