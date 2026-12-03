@@ -208,7 +208,7 @@
   gap: .75rem;
 }
 
-.join-registration-verification { position: absolute; }
+.join-registration-verification[data-invisible] { position: absolute; }
 
 #wsite-content .join-registration-privacy {
   color: var(--registration-muted);
