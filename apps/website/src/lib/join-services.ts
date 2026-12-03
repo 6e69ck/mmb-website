@@ -1,4 +1,5 @@
 import { isJoinEmail, JOIN_TURNSTILE_ACTION, type JoinSubmission } from './join-form.ts';
+import { joinEmailContent } from './join-emails.ts';
 
 const joinHostname = 'mmb.nickly.me';
 
@@ -72,7 +73,8 @@ export async function sendJoinEmails(
   id: string,
   registration: JoinRegistration,
 ): Promise<boolean> {
-  const { fullName, discordUsername, email, year, program, section, instrument, ownsInstrument, termsVersion, submittedAt } = registration;
+  const { fullName, email } = registration;
+  const { submission, confirmation } = joinEmailContent(registration);
   const sender = `McMaster Marching Band <${from}>`;
   const payload = [
     {
@@ -80,26 +82,14 @@ export async function sendJoinEmails(
       to: [receive],
       reply_to: email,
       subject: `[JOIN FORM] Submission (${fullName})`,
-      text: [
-        `Full name: ${fullName}`,
-        `Discord username: ${discordUsername}`,
-        `Email address: ${email}`,
-        `Year: ${year}`,
-        `Program: ${program}`,
-        `Section: ${section}`,
-        `Instrument: ${instrument ?? 'Not applicable'}`,
-        `Own instrument: ${ownsInstrument === null ? 'Not applicable' : ownsInstrument ? 'Yes' : 'No'}`,
-        `Agreed to the terms and conditions: Yes (${termsVersion})`,
-        `Submitted at: ${submittedAt}`,
-        `Registration ID: ${id}`,
-      ].join('\n'),
+      ...submission,
     },
     {
       from: sender,
       to: [email],
       reply_to: receive,
       subject: 'McMaster Marching Band registration received',
-      text: `Hi ${fullName},\n\nWe received your registration for the McMaster Marching Band. You selected ${section}${instrument ? ` (${instrument})` : ''}.\n\nWe’ll be in touch with more information. You can reply to this email if you have any questions.\n\nMcMaster Marching Band`,
+      ...confirmation,
     },
   ];
   const body = JSON.stringify(payload);
