@@ -62,7 +62,7 @@ export function joinEmailContent(registration: JoinSubmission & { submittedAt: s
   const received = 'Thanks for signing up to join MMB!';
   const rehearsal = 'We look forward to seeing you at rehearsal in Tuesday, 7:30-10:00 PM in Fitzhenry Studio @ David Braley Athletic Centre (DBAC). Please arrive';
   const early = '30 minutes early';
-  const instrumentSetup = 'to get situated with an instrument!';
+  const arrivalPurpose = 'to get oriented and ready for rehearsal!';
   return {
     submission: {
       text: fields.map(([label, value]) => `${label}: ${value}`).join('\n'),
@@ -70,10 +70,10 @@ export function joinEmailContent(registration: JoinSubmission & { submittedAt: s
         <table width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;border-collapse:collapse;font-size:15px">${rows}</table>`),
     },
     confirmation: {
-      text: [`Hi ${fullName},`, received, `${rehearsal} ${early} ${instrumentSetup}`, bandName].join('\n\n'),
+      text: [`Hi ${fullName},`, received, `${rehearsal} ${early} ${arrivalPurpose}`, bandName].join('\n\n'),
       html: brandedEmail(`<p style="margin:0 0 16px">Hi ${escapeHtml(fullName)},</p>
         <p style="margin:0 0 16px">${received}</p>
-        <p style="margin:0 0 16px">${rehearsal} <strong>${early}</strong> ${instrumentSetup}</p>
+        <p style="margin:0 0 16px">${rehearsal} <strong>${early}</strong> ${arrivalPurpose}</p>
         <p style="margin:0">${bandName}</p>`),
     },
   };
