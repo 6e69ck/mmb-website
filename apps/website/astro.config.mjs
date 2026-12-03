@@ -1,6 +1,7 @@
 import { defineConfig } from 'astro/config';
 import react from '@astrojs/react';
 import { load } from 'cheerio';
+import { joinDevPlugin } from './scripts/join-dev.mjs';
 import {
   PAGE_PATH_TO_SLUG,
   renderPageHtml,
@@ -165,7 +166,7 @@ export default defineConfig({
   output: 'static',
   integrations: [react()],
   vite: {
-    plugins: [liveContentDevPlugin()],
+    plugins: [joinDevPlugin(), liveContentDevPlugin()],
     server: { strictPort: true },
   },
   build: { format: 'file' },

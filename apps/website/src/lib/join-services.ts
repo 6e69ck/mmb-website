@@ -2,11 +2,8 @@ import { isJoinEmail, JOIN_TURNSTILE_ACTION, type JoinSubmission } from './join-
 
 const joinHostname = 'mmb.nickly.me';
 
-export async function verifyJoinTurnstile(secret: string, token: unknown, request: Request): Promise<boolean> {
-  if (typeof token !== 'string' || !token.trim() || token.length > 2048) return false;
-  if (new URL(request.url).hostname !== joinHostname) return false;
+export async function siteVerify(secret: string, token: string, remoteIp?: string | null) {
   const body = new URLSearchParams({ secret, response: token });
-  const remoteIp = request.headers.get('CF-Connecting-IP');
   if (remoteIp) body.set('remoteip', remoteIp);
   try {
     const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
@@ -15,12 +12,18 @@ export async function verifyJoinTurnstile(secret: string, token: unknown, reques
       signal: AbortSignal.timeout(10000),
       redirect: 'error',
     });
-    if (!response.ok) return false;
-    const result = await response.json() as { success?: boolean; hostname?: string; action?: string };
-    return result?.success === true && result.hostname === joinHostname && result.action === JOIN_TURNSTILE_ACTION;
+    if (!response.ok) return null;
+    return await response.json() as { success?: boolean; hostname?: string; action?: string };
   } catch {
-    return false;
+    return null;
   }
+}
+
+export async function verifyJoinTurnstile(secret: string, token: unknown, request: Request): Promise<boolean> {
+  if (typeof token !== 'string' || !token.trim() || token.length > 2048) return false;
+  if (new URL(request.url).hostname !== joinHostname) return false;
+  const result = await siteVerify(secret, token, request.headers.get('CF-Connecting-IP'));
+  return result?.success === true && result.hostname === joinHostname && result.action === JOIN_TURNSTILE_ACTION;
 }
 
 export interface JoinServiceEnv {
@@ -39,12 +42,12 @@ export function readJoinEmailConfig(env: JoinServiceEnv) {
   return { apiKey, from, receive };
 }
 
-type Registration = JoinSubmission & { submittedAt: string; termsVersion: string };
+export type JoinRegistration = JoinSubmission & { submittedAt: string; termsVersion: string };
 
 export async function sendJoinEmails(
   { apiKey, from, receive }: NonNullable<ReturnType<typeof readJoinEmailConfig>>,
   id: string,
-  registration: Registration,
+  registration: JoinRegistration,
 ): Promise<boolean> {
   const { fullName, discordUsername, email, year, program, section, instrument, ownsInstrument, termsVersion, submittedAt } = registration;
   const sender = `McMaster Marching Band <${from}>`;

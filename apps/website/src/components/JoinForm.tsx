@@ -106,8 +106,8 @@ export default function JoinForm() {
 
   if (submitted) {
     return <div className="join-registration-card" ref={successPanel} tabIndex={-1}>
-      <h2>Registration received</h2>
-      <p>{confirmationSent
+      <h2>{import.meta.env.DEV ? 'Test registration received' : 'Registration received'}</h2>
+      <p>{import.meta.env.DEV ? 'The test submission passed. Development does not save responses or send email.' : confirmationSent
         ? 'Thanks for signing up. Check your inbox for your confirmation.'
         : 'Your registration was saved. We couldn’t send a confirmation email.'}</p>
       <a href="/join">Back to Join</a>

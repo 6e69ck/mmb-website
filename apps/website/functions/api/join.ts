@@ -1,5 +1,5 @@
-import { JOIN_TERMS, validateJoinSubmission } from '../../src/lib/join-form';
-import { readJoinEmailConfig, sendJoinEmails, verifyJoinTurnstile, type JoinServiceEnv } from '../../src/lib/join-services';
+import { JOIN_TERMS, validateJoinSubmission } from '../../src/lib/join-form.ts';
+import { readJoinEmailConfig, sendJoinEmails, verifyJoinTurnstile, type JoinRegistration, type JoinServiceEnv } from '../../src/lib/join-services.ts';
 
 const MAX_BODY_BYTES = 4096;
 const SUBMISSIONS_PREFIX = 'join-form/v1/submissions/';
@@ -14,6 +14,12 @@ interface JoinContext {
       }): Promise<unknown>;
     };
   };
+}
+
+interface JoinServices {
+  verify(token: unknown): Promise<boolean>;
+  save(key: string, body: string): Promise<unknown>;
+  notify?(id: string, registration: JoinRegistration): Promise<boolean>;
 }
 
 function json(body: object, status: number, headers?: HeadersInit): Response {
@@ -50,7 +56,21 @@ async function readJson(request: Request): Promise<unknown> {
   }
 }
 
-export async function onRequest({ request, env }: JoinContext): Promise<Response> {
+export function onRequest({ request, env }: JoinContext): Promise<Response> {
+  const turnstileSecret = env.TURNSTILE_SECRET?.trim();
+  const mail = readJoinEmailConfig(env);
+  const bucket = env.MEDIA;
+  return handleJoinRequest(request, turnstileSecret && mail && bucket ? {
+    verify: token => verifyJoinTurnstile(turnstileSecret, token, request),
+    save: (key, body) => bucket.put(key, body, {
+      httpMetadata: { contentType: 'application/json; charset=utf-8', cacheControl: 'no-store' },
+      onlyIf: { etagDoesNotMatch: '*' },
+    }),
+    notify: (id, registration) => sendJoinEmails(mail, id, registration),
+  } : null);
+}
+
+export async function handleJoinRequest(request: Request, services: JoinServices | null): Promise<Response> {
   if (request.method !== 'POST') {
     return json({ error: 'This form only accepts submissions.' }, 405, { Allow: 'POST' });
   }
@@ -59,9 +79,7 @@ export async function onRequest({ request, env }: JoinContext): Promise<Response
     return json({ error: 'Open the registration form on the band website to submit it.' }, 403);
   }
 
-  const turnstileSecret = env.TURNSTILE_SECRET?.trim();
-  const mail = readJoinEmailConfig(env);
-  if (!JOIN_TERMS || !env.MEDIA || !turnstileSecret || !mail) {
+  if (!JOIN_TERMS || !services) {
     return json({ error: 'Registration is not accepting submissions yet.' }, 503);
   }
 
@@ -88,7 +106,7 @@ export async function onRequest({ request, env }: JoinContext): Promise<Response
   if (extra?.termsVersion !== JOIN_TERMS.version) {
     return json({ error: 'The registration terms have changed. Reload the form and review them again.' }, 409);
   }
-  if (!await verifyJoinTurnstile(turnstileSecret, extra?.['cf-turnstile-response'], request)) {
+  if (!await services.verify(extra?.['cf-turnstile-response'])) {
     return json({ error: 'The spam check could not be verified. Please complete it again.' }, 403);
   }
 
@@ -100,18 +118,15 @@ export async function onRequest({ request, env }: JoinContext): Promise<Response
     ...validation.submission,
   };
   try {
-    const saved = await env.MEDIA.put(key, JSON.stringify({
+    const saved = await services.save(key, JSON.stringify({
       schemaVersion: 1,
       ...registration,
-    }), {
-      httpMetadata: { contentType: 'application/json; charset=utf-8', cacheControl: 'no-store' },
-      onlyIf: { etagDoesNotMatch: '*' },
-    });
+    }));
     if (!saved) return json({ error: 'Your registration could not be saved. Please try again.' }, 503);
   } catch {
     return json({ error: 'Your registration could not be saved. Please try again.' }, 503);
   }
-  const confirmationEmailSent = await sendJoinEmails(mail, id, registration);
-  if (!confirmationEmailSent) console.warn('Join registration email batch unconfirmed', { id });
+  const confirmationEmailSent = await services.notify?.(id, registration) ?? false;
+  if (services.notify && !confirmationEmailSent) console.warn('Join registration email batch unconfirmed', { id });
   return json({ ok: true, confirmationEmailSent }, 201);
 }
