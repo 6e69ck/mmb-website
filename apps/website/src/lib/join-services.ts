@@ -2,28 +2,47 @@ import { isJoinEmail, JOIN_TURNSTILE_ACTION, type JoinSubmission } from './join-
 
 const joinHostname = 'mmb.nickly.me';
 
-export async function siteVerify(secret: string, token: string, remoteIp?: string | null) {
-  const body = new URLSearchParams({ secret, response: token });
-  if (remoteIp) body.set('remoteip', remoteIp);
-  try {
-    const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      body,
-      signal: AbortSignal.timeout(10000),
-      redirect: 'error',
-    });
-    if (!response.ok) return null;
-    return await response.json() as { success?: boolean; hostname?: string; action?: string };
-  } catch {
-    return null;
+type SiteVerification = { success?: boolean; hostname?: string; action?: string; 'error-codes'?: string[] };
+export type JoinVerification =
+  | { ok: true }
+  | { ok: false; code: 'invalid-token' | 'expired-token' | 'unexpected-hostname' | 'unexpected-action' | 'verification-unavailable' };
+
+export async function siteVerify(secret: string, token: string) {
+  const body = JSON.stringify({ secret, response: token, idempotency_key: crypto.randomUUID() });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        signal: AbortSignal.timeout(5000),
+        redirect: 'error',
+      });
+      const result = await response.json() as SiteVerification | null;
+      if (result && response.status < 500 && !result['error-codes']?.includes('internal-error')) {
+        return response.ok ? result : { success: false, 'error-codes': result['error-codes'] };
+      }
+    } catch {
+      // Retry an interrupted verification using the same idempotency key.
+    }
   }
+  return null;
 }
 
-export async function verifyJoinTurnstile(secret: string, token: unknown, request: Request): Promise<boolean> {
-  if (typeof token !== 'string' || !token.trim() || token.length > 2048) return false;
-  if (new URL(request.url).hostname !== joinHostname) return false;
-  const result = await siteVerify(secret, token, request.headers.get('CF-Connecting-IP'));
-  return result?.success === true && result.hostname === joinHostname && result.action === JOIN_TURNSTILE_ACTION;
+export async function verifyJoinTurnstile(secret: string, token: unknown, request: Request): Promise<JoinVerification> {
+  if (typeof token !== 'string' || !token.trim() || token.length > 2048) return { ok: false, code: 'invalid-token' };
+  if (new URL(request.url).hostname !== joinHostname) return { ok: false, code: 'unexpected-hostname' };
+  // The optional client IP can change between the browser challenge and the form POST.
+  const result = await siteVerify(secret, token);
+  const errors = result?.['error-codes'] || [];
+  if (!result || errors.includes('invalid-input-secret') || errors.includes('missing-input-secret') || errors.includes('bad-request')) {
+    return { ok: false, code: 'verification-unavailable' };
+  }
+  if (errors.includes('timeout-or-duplicate')) return { ok: false, code: 'expired-token' };
+  if (result.success !== true) return { ok: false, code: 'invalid-token' };
+  if (result.hostname !== joinHostname) return { ok: false, code: 'unexpected-hostname' };
+  if (result.action !== JOIN_TURNSTILE_ACTION) return { ok: false, code: 'unexpected-action' };
+  return { ok: true };
 }
 
 export interface JoinServiceEnv {

@@ -1,5 +1,5 @@
 import { JOIN_TERMS, validateJoinSubmission } from '../../src/lib/join-form.ts';
-import { readJoinEmailConfig, sendJoinEmails, verifyJoinTurnstile, type JoinRegistration, type JoinServiceEnv } from '../../src/lib/join-services.ts';
+import { readJoinEmailConfig, sendJoinEmails, verifyJoinTurnstile, type JoinRegistration, type JoinServiceEnv, type JoinVerification } from '../../src/lib/join-services.ts';
 
 const MAX_BODY_BYTES = 4096;
 const SUBMISSIONS_PREFIX = 'join-form/v1/submissions/';
@@ -17,7 +17,7 @@ interface JoinContext {
 }
 
 interface JoinServices {
-  verify(token: unknown): Promise<boolean>;
+  verify(token: unknown): Promise<JoinVerification>;
   save(key: string, body: string): Promise<unknown>;
   notify?(id: string, registration: JoinRegistration): Promise<boolean>;
 }
@@ -106,8 +106,16 @@ export async function handleJoinRequest(request: Request, services: JoinServices
   if (extra?.termsVersion !== JOIN_TERMS.version) {
     return json({ error: 'The registration terms have changed. Reload the form and review them again.' }, 409);
   }
-  if (!await services.verify(extra?.['cf-turnstile-response'])) {
-    return json({ error: 'The spam check could not be verified. Please complete it again.' }, 403);
+  const verification = await services.verify(extra?.['cf-turnstile-response']);
+  if (!verification.ok) {
+    const { code } = verification;
+    if (code === 'verification-unavailable') {
+      return json({ error: 'The spam check is temporarily unavailable. Please try again shortly.', code }, 503);
+    }
+    return json({
+      error: code === 'expired-token' ? 'The spam check expired. Select Submit to try again.' : 'The spam check could not be verified. Please try again.',
+      code,
+    }, 403);
   }
 
   const id = crypto.randomUUID();

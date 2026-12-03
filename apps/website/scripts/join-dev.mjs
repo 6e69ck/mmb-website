@@ -7,7 +7,9 @@ const testToken = 'XXXX.DUMMY.TOKEN.XXXX';
 
 async function verifyDevTurnstile(token) {
   // Cloudflare test keys do not return the configured action or hostname.
-  return token === testToken && (await siteVerify(testSecret, token))?.success === true;
+  return token === testToken && (await siteVerify(testSecret, token))?.success === true
+    ? { ok: true }
+    : { ok: false, code: 'invalid-token' };
 }
 
 export function joinDevPlugin() {
