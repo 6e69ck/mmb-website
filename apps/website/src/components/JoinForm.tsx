@@ -232,6 +232,10 @@ export default function JoinForm() {
       {status && <p className="join-registration-status" data-tone={status.tone} role={status.tone === 'error' ? 'alert' : 'status'}>
         {status.message}
       </p>}
+      {JOIN_TERMS && <details className="join-registration-privacy">
+        <summary>Registration privacy</summary>
+        <p>We use your responses to process your registration and contact you about joining the band. Cloudflare Turnstile protects this form from spam. See the <a href="https://developers.cloudflare.com/turnstile/reference/turnstile-privacy-addendum/">Turnstile Privacy Addendum</a>.</p>
+      </details>}
     </div>
   </form>;
 }

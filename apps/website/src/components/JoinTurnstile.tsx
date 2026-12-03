@@ -5,7 +5,6 @@ type Turnstile = {
   render(container: HTMLElement, options: {
     sitekey: string;
     action: string;
-    size: 'normal' | 'compact';
     'response-field': boolean;
     callback: (token: string) => void;
     'expired-callback': () => void;
@@ -61,9 +60,8 @@ export default function JoinTurnstile({ onToken, resetKey }: {
     void loadTurnstile().then(api => {
       if (cancelled || !container.current) return;
       const id = api.render(container.current, {
-        sitekey: import.meta.env.DEV ? '1x00000000000000000000AA' : JOIN_TURNSTILE_SITE_KEY,
+        sitekey: import.meta.env.DEV ? '1x00000000000000000000BB' : JOIN_TURNSTILE_SITE_KEY,
         action: JOIN_TURNSTILE_ACTION,
-        size: container.current.clientWidth < 300 ? 'compact' : 'normal',
         'response-field': false,
         callback: token => {
           if (cancelled) return;
@@ -95,11 +93,11 @@ export default function JoinTurnstile({ onToken, resetKey }: {
   };
 
   return (
-    <div className="join-registration-verification">
-      <div ref={container} />
+    <>
+      <div className="join-registration-verification" ref={container} />
       {problem && <p role="alert">
         The spam check could not load. <button type="button" onClick={retry}>Try again</button>
       </p>}
-    </div>
+    </>
   );
 }

@@ -203,9 +203,20 @@
 .join-registration-terms-text p { white-space: pre-wrap; }
 
 .join-registration-actions {
+  position: relative;
   display: grid;
   gap: .75rem;
 }
+
+.join-registration-verification { position: absolute; }
+
+#wsite-content .join-registration-privacy {
+  color: var(--registration-muted);
+  font-size: .875rem;
+}
+
+.join-registration-privacy summary { cursor: pointer; }
+.join-registration-privacy p { margin: .35rem 0 0; }
 
 .join-registration-button {
   min-height: 48px;
