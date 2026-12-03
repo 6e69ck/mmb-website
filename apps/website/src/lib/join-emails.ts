@@ -5,6 +5,9 @@ const bandName = 'McMaster Marching Band';
 const siteUrl = 'https://mmb.nickly.me';
 const logoUrl = `${siteUrl}/original/6477f7b65c749071b5d7.png`;
 const maroon = '#7a003c';
+const timeZone = 'America/Toronto';
+const submissionDateFormat = new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'long', month: 'short', day: 'numeric' });
+const submissionTimeFormat = new Intl.DateTimeFormat('en-US', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 function brandedEmail(content: string): string {
   return `<!doctype html>
@@ -38,6 +41,8 @@ function brandedEmail(content: string): string {
 
 export function joinEmailContent(registration: JoinSubmission & { submittedAt: string }) {
   const { fullName, discordUsername, email, year, program, section, instrument, ownsInstrument, submittedAt } = registration;
+  const submissionDate = new Date(submittedAt);
+  const submissionTime = `${submissionDateFormat.format(submissionDate)} at ${submissionTimeFormat.format(submissionDate)}`;
   const fields = [
     ['Full name', fullName],
     ['Discord username', discordUsername],
@@ -47,14 +52,14 @@ export function joinEmailContent(registration: JoinSubmission & { submittedAt: s
     ['Section', section],
     ['Instrument', instrument ?? 'Not applicable'],
     ['Own instrument', ownsInstrument === null ? 'Not applicable' : ownsInstrument ? 'Yes' : 'No'],
-    ['Submitted at', submittedAt],
+    ['Submitted at', submissionTime],
   ];
   const rows = fields.map(([label, value]) => `<tr>
     <th scope="row" align="left" valign="top" style="width:38%;padding:9px 12px 9px 0;border-bottom:1px solid #e4dce0">${label}</th>
     <td valign="top" style="padding:9px 0;border-bottom:1px solid #e4dce0;overflow-wrap:anywhere;word-break:break-word">${escapeHtml(value)}</td>
   </tr>`).join('\n');
 
-  const received = `We received your registration for the ${bandName}.`;
+  const received = 'Thanks for signing up to join MMB!';
   const rehearsal = 'We look forward to seeing you at rehearsal in Tuesday, 7:30-10:00 PM in Fitzhenry Studio @ David Braley Athletic Centre (DBAC). Please arrive';
   const early = '30 minutes early';
   const instrumentSetup = 'to get situated with an instrument!';
