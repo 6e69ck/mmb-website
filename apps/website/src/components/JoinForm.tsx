@@ -11,13 +11,15 @@ import {
   validateJoinSubmission,
 } from '../lib/join-form';
 
+const noInstrumentNote = "It is perfectly okay if you don't!";
+
 function Required() {
   return <span className="join-registration-required" aria-hidden="true"> *</span>;
 }
 
 export default function JoinForm() {
   const [section, setSection] = useState('');
-  const [answeredOwnership, setAnsweredOwnership] = useState(false);
+  const [showOwnershipNote, setShowOwnershipNote] = useState(false);
   const [ready, setReady] = useState(false);
   const [sending, setSending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -167,7 +169,7 @@ export default function JoinForm() {
           {JOIN_SECTIONS.map(division => <label key={division} className="join-registration-choice">
             <input type="radio" name="section" value={division} checked={section === division} disabled={!ready} onChange={() => {
               setSection(division);
-              setAnsweredOwnership(false);
+              setShowOwnershipNote(false);
             }} required />
             <span>{division}</span>
           </label>)}
@@ -185,11 +187,14 @@ export default function JoinForm() {
           <legend>Do you have your own instrument?<Required /></legend>
           <div className="join-registration-choices join-registration-ownership">
             {[['yes', 'Yes'], ['no', 'No']].map(([value, label]) => <label key={value} className="join-registration-choice">
-              <input type="radio" name="ownsInstrument" value={value} onChange={() => setAnsweredOwnership(true)} required />
+              <input type="radio" name="ownsInstrument" value={value} onChange={() => setShowOwnershipNote(value === 'no')} required />
               <span>{label}</span>
             </label>)}
           </div>
-          <p className="join-registration-ownership-note" role="status">{answeredOwnership ? "It is perfectly okay if you don't!" : null}</p>
+          <p className="join-registration-ownership-note">
+            <span className="join-registration-ownership-note-space" aria-hidden="true">{noInstrumentNote}</span>
+            <span role="status">{showOwnershipNote ? noInstrumentNote : null}</span>
+          </p>
         </fieldset>
       </div>}
     </section>

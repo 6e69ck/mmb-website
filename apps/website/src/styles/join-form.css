@@ -169,10 +169,14 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-#wsite-content .join-registration-ownership-note:not(:empty) {
+#wsite-content .join-registration-ownership-note {
+  display: grid;
   margin-top: .5rem;
   font-size: .875rem;
 }
+
+.join-registration-ownership-note > span { grid-area: 1 / 1; }
+.join-registration-ownership-note-space { visibility: hidden; }
 
 .join-registration-choice:hover,
 .join-registration-choice:has(input:checked) {
