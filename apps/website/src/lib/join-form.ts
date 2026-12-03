@@ -16,10 +16,29 @@ export const JOIN_PROGRAMS = [
   'Music', 'Nursing', 'Physical & Chemical Sciences', 'Social Sciences', 'Technology', 'Other / Undeclared',
 ] as const;
 
-type JoinTerms = { version: string; imagePath: string; text: string };
+type JoinTerms = { version: string; imagePath: string; width: number; height: number; text: string };
 
-// Set the version, approved image, and accessible text together when registration opens.
-export const JOIN_TERMS: JoinTerms | null = null;
+export const JOIN_TERMS: JoinTerms | null = {
+  version: '2026-2027-v1',
+  imagePath: '/join-terms-2026-2027.png',
+  width: 659,
+  height: 397,
+  text: `In applying for membership in the McMaster Marching Band, a club recognized and regulated by McMaster University, I agree to abide by the following terms of membership, namely to:
+
+1. Pay the insurance deposit ($40) to the Finance Director as designated by the Executive.
+2. Receive refunding of the deposit at the end of the school year in cases wherein I cause insufficient damage to any McMaster Marching Band property to warrant a deposit forfeiture;
+3. Respect and uphold the Code of Conduct of the band;
+4. Comport myself with professionalism whenever wearing the uniform of the band, or whenever representing the band whether in public or in private;
+5. Allow any photos, videos, or media release the band takes to be used if it includes me;
+6. Care for any and all equipment on loan to me (e.g. uniform, instruments, etc.) and return it in original condition to the band:
+   a. upon ceasing to be a member of the club;
+   b. at the end of the academic year of membership, or;
+   c. upon request of the Logistics Director on behalf of the Executive of the band.
+7. Compensate the band for the loss or repair of any equipment loaned to me by the band, which may result in loss of deposit;
+8. Indemnify and save harmless McMaster University, and the McMaster Marching Band for any and all actions, causes of actions, demands, expenses, or losses whatsoever which they may bear as a result of my membership and participation with the band.
+
+I understand that violation of the above terms may result in termination of membership without refund, and should it be necessary, further action may be taken against me under the McMaster Student Code of Conduct and/or the Criminal Code of Canada.`,
+};
 
 export function needsJoinInstrument(section: string): section is keyof typeof JOIN_INSTRUMENTS {
   return section === 'Woodwinds' || section === 'Brass' || section === 'Drumline';

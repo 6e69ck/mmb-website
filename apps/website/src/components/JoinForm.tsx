@@ -184,7 +184,8 @@ export default function JoinForm() {
       <h2 id="join-terms-title">Terms and conditions</h2>
       <p id="join-terms-instructions">Please read the following statement, then answer the required question.</p>
       {JOIN_TERMS ? <>
-        <img className="join-registration-terms" src={JOIN_TERMS.imagePath} alt="Terms and conditions. A text version follows." />
+        <img className="join-registration-terms" src={JOIN_TERMS.imagePath} alt="Terms and conditions. A text version follows."
+          width={JOIN_TERMS.width} height={JOIN_TERMS.height} />
         <details className="join-registration-terms-text">
           <summary>Read the terms as text</summary>
           <p>{JOIN_TERMS.text}</p>

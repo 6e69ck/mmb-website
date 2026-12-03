@@ -19,7 +19,7 @@ pnpm verify
 
 `pnpm build` generates the captured pages and the registration form, and checks preserved copy against the original HTML plus explicit content updates. It also verifies local links, image placeholders, contact form fields, the 2026 footer, and preservation of every gallery photo, video, caption, and timing note. The build uses local captures and works offline after dependencies are installed.
 
-The form at `/join/form` runs in preview mode until the final terms are supplied. Set the approved terms image, text, and version together in `JOIN_TERMS` in `src/lib/join-form.ts`. Once enabled, submissions go to the private `join-form/v1/submissions/` prefix in the website's R2 bucket.
+The form at `/join/form` uses the versioned membership terms in `JOIN_TERMS` in `src/lib/join-form.ts`. Update the approved image, text, and version together when the terms change. Set `JOIN_TERMS` to `null` to switch the form to preview mode. On Cloudflare Pages, submissions go to the private `join-form/v1/submissions/` prefix in the website's R2 bucket.
 
 ## Content preservation
 
