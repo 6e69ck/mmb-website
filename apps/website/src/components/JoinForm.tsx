@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import JoinTurnstile from './JoinTurnstile';
 import {
   JOIN_FIELD_LIMITS,
   JOIN_INSTRUMENTS,
@@ -20,6 +21,9 @@ export default function JoinForm() {
   const [ready, setReady] = useState(false);
   const [sending, setSending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [confirmationSent, setConfirmationSent] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [status, setStatus] = useState<{ tone: 'success' | 'error'; message: string } | null>(null);
   const inFlight = useRef(false);
   const successPanel = useRef<HTMLDivElement>(null);
@@ -64,6 +68,10 @@ export default function JoinForm() {
       });
       return;
     }
+    if (!turnstileToken) {
+      setStatus({ tone: 'error', message: 'Complete the spam check before submitting.' });
+      return;
+    }
 
     inFlight.current = true;
     setSending(true);
@@ -75,11 +83,13 @@ export default function JoinForm() {
         body: JSON.stringify({
           ...result.submission,
           termsVersion: JOIN_TERMS.version,
+          'cf-turnstile-response': turnstileToken,
           website: fields.get('website'),
         }),
       });
-      const reply = await response.json() as { ok?: boolean; error?: string };
+      const reply = await response.json() as { ok?: boolean; error?: string; confirmationEmailSent?: boolean };
       if (response.ok && reply.ok) {
+        setConfirmationSent(reply.confirmationEmailSent === true);
         setSubmitted(true);
         return;
       }
@@ -89,13 +99,17 @@ export default function JoinForm() {
     } finally {
       inFlight.current = false;
       setSending(false);
+      setTurnstileToken(null);
+      setTurnstileReset(value => value + 1);
     }
   }
 
   if (submitted) {
     return <div className="join-registration-card" ref={successPanel} tabIndex={-1}>
       <h2>Registration received</h2>
-      <p>Thanks for signing up. We’ll be in touch about joining the band.</p>
+      <p>{confirmationSent
+        ? 'Thanks for signing up. Check your inbox for your confirmation.'
+        : 'Your registration was saved. We couldn’t send a confirmation email.'}</p>
       <a href="/join">Back to Join</a>
     </div>;
   }
@@ -211,7 +225,8 @@ export default function JoinForm() {
     </div>
 
     <div className="join-registration-actions">
-      <button className="join-registration-button" type="submit" disabled={!ready || sending}>
+      {JOIN_TERMS && <JoinTurnstile onToken={setTurnstileToken} resetKey={turnstileReset} />}
+      <button className="join-registration-button" type="submit" disabled={!ready || sending || (Boolean(JOIN_TERMS) && !turnstileToken)}>
         {sending ? 'Submitting…' : JOIN_TERMS ? 'Submit' : 'Check form'}
       </button>
       {status && <p className="join-registration-status" data-tone={status.tone} role={status.tone === 'error' ? 'alert' : 'status'}>

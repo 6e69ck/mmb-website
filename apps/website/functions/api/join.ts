@@ -1,11 +1,12 @@
 import { JOIN_TERMS, validateJoinSubmission } from '../../src/lib/join-form';
+import { readJoinEmailConfig, sendJoinEmails, verifyJoinTurnstile, type JoinServiceEnv } from '../../src/lib/join-services';
 
 const MAX_BODY_BYTES = 4096;
 const SUBMISSIONS_PREFIX = 'join-form/v1/submissions/';
 
 interface JoinContext {
   request: Request;
-  env: {
+  env: JoinServiceEnv & {
     MEDIA?: {
       put(key: string, value: string, options: {
         httpMetadata: { contentType: string; cacheControl: string };
@@ -58,7 +59,9 @@ export async function onRequest({ request, env }: JoinContext): Promise<Response
     return json({ error: 'Open the registration form on the band website to submit it.' }, 403);
   }
 
-  if (!JOIN_TERMS || !env.MEDIA) {
+  const turnstileSecret = env.TURNSTILE_SECRET?.trim();
+  const mail = readJoinEmailConfig(env);
+  if (!JOIN_TERMS || !env.MEDIA || !turnstileSecret || !mail) {
     return json({ error: 'Registration is not accepting submissions yet.' }, 503);
   }
 
@@ -77,7 +80,7 @@ export async function onRequest({ request, env }: JoinContext): Promise<Response
   }
 
   const validation = validateJoinSubmission(input);
-  const extra = input as { termsVersion?: unknown; website?: unknown } | null;
+  const extra = input as { termsVersion?: unknown; website?: unknown; 'cf-turnstile-response'?: unknown } | null;
   if (extra?.website) return json({ error: 'The registration could not be submitted.' }, 400);
   if (!validation.ok) {
     return json({ error: validation.error, field: validation.field }, 400);
@@ -85,14 +88,21 @@ export async function onRequest({ request, env }: JoinContext): Promise<Response
   if (extra?.termsVersion !== JOIN_TERMS.version) {
     return json({ error: 'The registration terms have changed. Reload the form and review them again.' }, 409);
   }
+  if (!await verifyJoinTurnstile(turnstileSecret, extra?.['cf-turnstile-response'], request)) {
+    return json({ error: 'The spam check could not be verified. Please complete it again.' }, 403);
+  }
 
-  const key = `${SUBMISSIONS_PREFIX}${crypto.randomUUID()}.json`;
+  const id = crypto.randomUUID();
+  const key = `${SUBMISSIONS_PREFIX}${id}.json`;
+  const registration = {
+    submittedAt: new Date().toISOString(),
+    termsVersion: JOIN_TERMS.version,
+    ...validation.submission,
+  };
   try {
     const saved = await env.MEDIA.put(key, JSON.stringify({
       schemaVersion: 1,
-      submittedAt: new Date().toISOString(),
-      termsVersion: JOIN_TERMS.version,
-      ...validation.submission,
+      ...registration,
     }), {
       httpMetadata: { contentType: 'application/json; charset=utf-8', cacheControl: 'no-store' },
       onlyIf: { etagDoesNotMatch: '*' },
@@ -101,5 +111,7 @@ export async function onRequest({ request, env }: JoinContext): Promise<Response
   } catch {
     return json({ error: 'Your registration could not be saved. Please try again.' }, 503);
   }
-  return json({ ok: true }, 201);
+  const confirmationEmailSent = await sendJoinEmails(mail, id, registration);
+  if (!confirmationEmailSent) console.warn('Join registration email batch unconfirmed', { id });
+  return json({ ok: true, confirmationEmailSent }, 201);
 }

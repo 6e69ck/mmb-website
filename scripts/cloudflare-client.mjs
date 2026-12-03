@@ -20,6 +20,10 @@ export const deploymentEnvironment = { ...process.env, CLOUDFLARE_ACCOUNT_ID: ac
 delete deploymentEnvironment.ACCESS_KEY_ID;
 delete deploymentEnvironment.ACCESS_KEY_SECRET;
 delete deploymentEnvironment.DISCORD_BOT_TOKEN;
+delete deploymentEnvironment.TURNSTILE_SECRET;
+delete deploymentEnvironment.RESEND_API_KEY;
+delete deploymentEnvironment.FORM_RECIEVE_EMAIL;
+delete deploymentEnvironment.FORM_FROM_EMAIL;
 if (oauth) delete deploymentEnvironment.CLOUDFLARE_API_TOKEN;
 
 export async function cloudflare(endpoint, { method = 'GET', body, allowMissing = false } = {}) {

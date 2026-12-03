@@ -1,5 +1,7 @@
 export const JOIN_SECTIONS = ['Woodwinds', 'Brass', 'Drumline', 'Color Guard', 'Drum Major'] as const;
 export type JoinSection = typeof JOIN_SECTIONS[number];
+export const JOIN_TURNSTILE_SITE_KEY = '0x4AAAAAAGdjK9O7btjZww12';
+export const JOIN_TURNSTILE_ACTION = 'join_form';
 
 export const JOIN_INSTRUMENTS = {
   Woodwinds: ['Flute', 'Piccolo', 'Clarinet', 'Bass Clarinet', 'Alto Saxophone', 'Tenor Saxophone', 'Baritone Saxophone'],
@@ -51,6 +53,11 @@ export const JOIN_FIELD_LIMITS = {
   instrument: 80,
 } as const;
 
+export function isJoinEmail(value: string): boolean {
+  return value.length <= JOIN_FIELD_LIMITS.email &&
+    /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i.test(value);
+}
+
 export type JoinSubmission = {
   fullName: string;
   discordUsername: string;
@@ -89,7 +96,7 @@ export function validateJoinSubmission(input: unknown): JoinValidationResult {
   if (!discordUsername) return { ok: false, field: 'discordUsername', error: 'Enter your Discord username.' };
 
   const email = readText(fields.email, JOIN_FIELD_LIMITS.email);
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)) {
+  if (!email || !isJoinEmail(email)) {
     return { ok: false, field: 'email', error: 'Enter a valid email address.' };
   }
 
