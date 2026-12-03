@@ -16,6 +16,7 @@ function Required() {
 
 export default function JoinForm() {
   const [section, setSection] = useState('');
+  const [answeredOwnership, setAnsweredOwnership] = useState(false);
   const [ready, setReady] = useState(false);
   const [sending, setSending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -107,7 +108,6 @@ export default function JoinForm() {
     onChange={() => { if (status) setStatus(null); }}
     aria-busy={sending}
   >
-    {!JOIN_TERMS && <p className="join-registration-notice">Form preview. Responses are not submitted.</p>}
     <p className="join-registration-required-note">Fields marked with an asterisk are required.</p>
 
     <section className="join-registration-card" aria-labelledby="join-contact-title">
@@ -151,7 +151,10 @@ export default function JoinForm() {
         <legend>What section are you interested in joining?<Required /></legend>
         <div className="join-registration-choices">
           {JOIN_SECTIONS.map(division => <label key={division} className="join-registration-choice">
-            <input type="radio" name="section" value={division} checked={section === division} onChange={() => setSection(division)} required />
+            <input type="radio" name="section" value={division} checked={section === division} disabled={!ready} onChange={() => {
+              setSection(division);
+              setAnsweredOwnership(false);
+            }} required />
             <span>{division}</span>
           </label>)}
         </div>
@@ -166,12 +169,13 @@ export default function JoinForm() {
         </label>
         <fieldset className="join-registration-question">
           <legend>Do you have your own instrument?<Required /></legend>
-          <div className="join-registration-choices">
+          <div className="join-registration-choices join-registration-ownership">
             {[['yes', 'Yes'], ['no', 'No']].map(([value, label]) => <label key={value} className="join-registration-choice">
-              <input type="radio" name="ownsInstrument" value={value} required />
+              <input type="radio" name="ownsInstrument" value={value} onChange={() => setAnsweredOwnership(true)} required />
               <span>{label}</span>
             </label>)}
           </div>
+          <p className="join-registration-ownership-note" role="status">{answeredOwnership ? "It is perfectly okay if you don't!" : null}</p>
         </fieldset>
       </div>}
     </section>

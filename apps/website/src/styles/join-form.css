@@ -62,6 +62,11 @@
   font-size: 1rem;
 }
 
+#wsite-content .join-registration-intro a {
+  color: var(--maroon);
+  font-weight: 700;
+}
+
 .join-registration-form,
 .join-registration-card,
 .join-registration-field {
@@ -157,6 +162,18 @@
   cursor: pointer;
 }
 
+.join-registration-choices > .join-registration-choice { flex: 1 1 8rem; }
+
+.join-registration-ownership {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+#wsite-content .join-registration-ownership-note:not(:empty) {
+  margin-top: .5rem;
+  font-size: .875rem;
+}
+
 .join-registration-choice:hover,
 .join-registration-choice:has(input:checked) {
   border-color: var(--maroon);
@@ -186,9 +203,7 @@
 .join-registration-terms-text p { white-space: pre-wrap; }
 
 .join-registration-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
   gap: .75rem;
 }
 
@@ -215,8 +230,7 @@
   cursor: not-allowed;
 }
 
-#wsite-content .join-registration-status,
-#wsite-content .join-registration-notice {
+#wsite-content .join-registration-status {
   margin: 0;
   padding: .9rem 1rem;
   border: 1px solid var(--registration-border);

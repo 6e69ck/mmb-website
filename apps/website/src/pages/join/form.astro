@@ -7,11 +7,13 @@ import registrationCss from '../../styles/join-form.css?inline';
 const joinPage = site.pages.find(page => page.path === '/join.html');
 if (!joinPage) throw new Error('Cannot locate the Join page for registration.');
 
+const introduction = 'Please fill out the following form if you are interested in becoming a member of the McMaster Marching Band (MMB) for the 2026-2027 Season.';
+
 const page = {
   ...joinPage,
   path: '/join/form',
   title: 'Join the Band Form - MMB',
-  description: 'Sign up for the McMaster Marching Band.',
+  description: introduction,
   bannerHtml: '',
   contentHtml: '',
 };
@@ -23,7 +25,9 @@ const page = {
       <a class="join-registration-back" href="/join"><span aria-hidden="true">←</span> Back to Join the Band</a>
       <header class="join-registration-intro">
         <h1>Join the Band</h1>
-        <p>Sign up for the McMaster Marching Band.</p>
+        <p>{introduction}</p>
+        <p>This form should also be filled by returning MMB Members!</p>
+        <p>More information will be provided in the coming days on our IG <a href="https://instagram.com/macmarchingband/">@macmarchingband</a> :)</p>
       </header>
       <JoinForm client:load />
     </div>

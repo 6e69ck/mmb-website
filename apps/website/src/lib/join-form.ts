@@ -4,7 +4,7 @@ export type JoinSection = typeof JOIN_SECTIONS[number];
 export const JOIN_INSTRUMENTS = {
   Woodwinds: ['Flute', 'Piccolo', 'Clarinet', 'Bass Clarinet', 'Alto Saxophone', 'Tenor Saxophone', 'Baritone Saxophone'],
   Brass: ['Trombone', 'Bass Trombone', 'Mellophone', 'Baritone', 'Sousaphone', 'Contrabass Tuba', 'Trumpet', 'Bass Trumpet'],
-  Drumline: ['Snare Drum', 'Bass Drum', 'Quad Toms'],
+  Drumline: ['Snare Drum', 'Bass Drum', 'Quad Toms', 'Cymbals'],
 } as const;
 
 export const JOIN_YEARS = ['First year', 'Second year', 'Third year', 'Fourth year', 'Fifth year', 'Graduate studies', 'Other'] as const;
